@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.8.54 (current) | Yes |
+| 1.8.55 (current) | Yes |
+| 1.8.54 | Yes |
 | 1.8.53 | Yes |
 | 1.8.52 | Yes |
 | 1.8.50 | Yes |

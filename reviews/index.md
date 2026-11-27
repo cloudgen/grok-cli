@@ -2,6 +2,7 @@
 
 | Date | Report | Scope | Verdict | Suite |
 |------|--------|-------|---------|-------|
+| 2026-11-27 | `reports/2026-11-27-hosts-domains-alpha.md` | Numbered host list is domain names only, A to Z; an IPv4 address is not a row; a typed or argv address is still stored; README figure `images/grok-sync-hosts.png`; product **1.8.55**; law `requirement-hosts-number-lists` **1.0.4**; **TP-GROK-CLI-52** | **Pass** | full PASS=1252 FAIL=0 SKIP=0 |
 | 2026-11-27 | `reports/2026-11-27-sync-to-remote-login.md` | TTY `sync-to-remote` shows the host list, then the login name; it does not ask how many; README figure `images/grok-sync-hosts.png`; product **1.8.54**; law `requirement-grok-auth-backup` **1.13.0** · hosts **1.0.3** · default-interaction **2.28.1** | **Pass** | full PASS=1251 FAIL=0 SKIP=0 |
 | 2026-11-27 | `reports/2026-11-27-hosts-number-lists.md` | Hosts number list skips loopback and a `0.0.0.0` block list; README figure `images/grok-sync-hosts.png`; product **1.8.52**; law `requirement-hosts-number-lists` **1.0.1**; **TP-GROK-CLI-52** | **Pass** | full PASS=1243 FAIL=0 SKIP=0 |
 | 2026-11-27 | `reports/2026-11-27-termux-prefix-hosts.md` | Termux numbered list reads `${PREFIX}/etc/hosts`; `--uname-a` Android selects it; product **1.8.53**; law `requirement-hosts-number-lists` **1.0.3**; **TP-GROK-CLI-52** | **Pass** | sync PASS=153 FAIL=7 (pre-existing TP-GROK-CLI-42); full suite at 1.8.54 PASS=1251 FAIL=0 SKIP=0 |

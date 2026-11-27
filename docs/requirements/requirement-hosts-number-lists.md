@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-hosts-number-lists.md  
-**Status**: Active (Version 1.0.3)  
+**Status**: Active (Version 1.0.4)  
 **Area**: backup  
 **Key**: `requirement-hosts-number-lists`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -14,11 +14,13 @@ The list is built from three sources, in this order, with no duplicate host:
 2. This login’s OpenSSH client config (`~/.ssh/config`).
 3. Hosts already used by a sync verb (the persistence file, then the preferred remote when that leaf holds a host that is not already listed).
 
+The displayed rows are domain names only, sorted A to Z. An IPv4 address from any source is not a row. A typed or argv address is still accepted and stored.
+
 Operational copy, sudo, and session rules stay in **`requirement-grok-auth-backup`**. The persistence directory shape stays in **`requirement-shell-cli-storage`**.
 
 ### 1.1 Human-facing
 
-**In one sentence:** when grok-cli asks which computer to sync with, it shows a numbered list of computers it already knows, and you can still type one that is not on the list.
+**In one sentence:** when grok-cli asks which computer to sync with, it shows a numbered list of domain names it already knows, in alphabetical order, and you can still type a name or an address that is not on the list.
 
 | Box | Meaning | Example |
 |-----|---------|---------|
@@ -28,7 +30,7 @@ Operational copy, sudo, and session rules stay in **`requirement-grok-auth-backu
 
 | Includes | Excludes |
 |----------|----------|
-| Numbered host list, row **0** to type a host, deduplicated history file | Printing tokens; following ssh `Include`; writing `/etc/hosts` |
+| Numbered domain list, A to Z, row **0** to type a host, deduplicated history file | An IPv4 address as a row; printing tokens; following ssh `Include`; writing `/etc/hosts` |
 
 | Surface | What you open | What for |
 |---------|---------------|----------|
@@ -80,10 +82,10 @@ Parse rules:
 1. Strip a `#` comment and surrounding space. Blank lines contribute nothing.
 2. A hosts line is an address, then names. The first token is the address.
 3. When that address is loopback, or is not an IPv4 address (including an IPv6 address), the line contributes no rows. Names on that line are not computers. A block list of `0.0.0.0 name` **MUST NOT** become the numbered list and **MUST NOT** stall the prompt.
-4. When the address is an IPv4 address that is not loopback, that address and each later name that is an IPv4 address or a domain name **MAY** be a row.
+4. When the address is an IPv4 address that is not loopback, each later name that is a domain name **MAY** be a row. The address itself **MUST NOT** be a row. A later token that is an IPv4 address **MUST NOT** be a row. A domain name is a hostname `gc_host_is_dns` accepts (it contains a letter). A single label such as `box` is a domain name. An IPv4 address is not.
 5. **MUST NOT** list loopback: `127.0.0.0/8`, `0.0.0.0`, `255.255.255.255`, `localhost`, `localhost.localdomain`, `broadcasthost`, `ip6-localhost`, `ip6-loopback`, `ip6-allnodes`, `ip6-allrouters`.
-6. The hosts-file part of the list **MUST** stop at **64** rows. Later hosts-file rows are omitted. `~/.ssh/config` and sync history are not part of that cap. A typed host still works.
-7. Reading the hosts file **MUST NOT** fork a text filter per line. When `awk` is on `PATH`, one `awk` pass **MAY** drop loopback lines and stop after **64** computer lines. Without `awk`, the shell loop does the same job. A file of a hundred thousand `0.0.0.0 name` lines **MUST** still reach the choice prompt.
+6. The hosts-file part of the list **MUST** stop at **64** domain rows. Later hosts-file names are omitted. `~/.ssh/config` and sync history are not part of that cap. A typed host, including an IPv4 address, still works.
+7. Reading the hosts file **MUST NOT** fork a text filter per line. When `awk` is on `PATH`, one `awk` pass **MAY** drop loopback lines and stop after **64** lines that carry a name. An address-only line is not one of those lines. Without `awk`, the shell loop does the same job. A file of a hundred thousand `0.0.0.0 name` lines **MUST** still reach the choice prompt.
 
 The Core suite **MUST** point `GROK_CLI_HOSTS_FILE` at a fixture for every case except the Termux host-config case. That case passes `--rc-root` (a tmp folder), `--uname-s Linux`, and `--uname-a` with `Android` in the line. `--rc-root` wins over `GROK_CLI_HOSTS_FILE` and `GROK_CLI_SSH_CONFIG`. `GROK_CLI_HOST_OVERRIDE=multiuser` **MUST NOT** hide `--uname-a`. The fixture holds `usr/etc/hosts` (Termux prefix hosts), `etc/hosts` (Android hosts), and `.ssh/config` (the host config). It **MUST NOT** read the computer’s live hosts file or live `~/.ssh/config`. On Termux the live `/etc/hosts` is often a block list large enough to miss the suite’s PTY bound.
 
@@ -104,7 +106,7 @@ The file is `${HOME}/.ssh/config`. Tests **MAY** set `GROK_CLI_SSH_CONFIG`. A mi
 1. **MUST NOT** follow `Include` or `Match`.
 2. A `Host` line contributes each concrete alias (letters, digits, `.`, `_`, `-`). A token that contains `*` or `?` **MUST NOT** be a row.
 3. `HostName` is a row only for a `Host` block that had at least one concrete alias. `HostName` under `Host *` **MUST NOT** be a row.
-4. The same accept and loopback rules as §2.2 apply.
+4. The same accept and loopback rules as §2.2 apply. An IPv4 `Host` or `HostName` **MUST NOT** be a row. A concrete `Host` that is only an IPv4 address still lets a later domain `HostName` be a row.
 
 ### 2.4 Sync history
 
@@ -112,7 +114,7 @@ The file is `${HOME}/.ssh/config`. Tests **MAY** set `GROK_CLI_SSH_CONFIG`. A mi
 2. After `sync-auth-from-remote`, `sync-auth-to-remote`, or `sync-to-remote` succeeds for a host, that host **MUST** be stored. The user half of `user@host` **MUST NOT** be stored as its own row.
 3. A host already in the file (comparison is case-insensitive) **MUST NOT** be written again. The first spelling stays. Invalid lines **MUST** be dropped on the next write.
 4. The preferred-remote leaf (`requirement-grok-auth-backup`) is a second history source for the **display** only. Its host is appended when it is not already in the list. This requirement **MUST NOT** change when that leaf is written. `sync-to-remote` **MUST NOT** write `preferred-remote`.
-5. Display order **MUST** be: hosts file, then ssh config, then `sync-hosts`, then the preferred-remote host if still missing. The number of the first row is **1**.
+5. An IPv4 address from the hosts file, ssh config, `sync-hosts`, or the preferred remote **MUST NOT** be a row. The file **MAY** still store an address a sync used. Display order **MUST** be alphabetical, ignoring letter case (`LC_ALL=C sort -f`). The first spelling stays. The number of the first row is **1**. A missing `sort` leaves the domain names in source order.
 
 ### 2.5 The choice
 
@@ -170,7 +172,7 @@ When a preferred SPEC is stored, the chooser **MUST** show it at the **end** of 
 
 | ID | Criterion |
 |----|-----------|
-| AC-1 | TTY `sync-to-remote` prints unique rows from the hosts fixture, `~/.ssh/config`, `sync-hosts`, and the preferred-remote host, then `0. Enter a host` (TP-GROK-CLI-52) |
+| AC-1 | TTY `sync-to-remote` prints unique domain rows, A to Z, from the hosts fixture, `~/.ssh/config`, `sync-hosts`, and the preferred-remote host. An IPv4 address is not a row. The list ends with `0. Enter a host` (TP-GROK-CLI-52) |
 | AC-1b | A hosts fixture of several thousand `0.0.0.0 name` lines plus one real host does not list the blocked names, still lists that host, and reaches the prompt inside the suite PTY bound (TP-GROK-CLI-52) |
 | AC-1c | `--rc-root` plus `--uname-s Linux` and `--uname-a` containing Android lists `Host` and `HostName` from `${DIR}/.ssh/config`, and does not list loopback, a `0.0.0.0` name, or `HostName` under `Host *` (TP-GROK-CLI-52) |
 | AC-2 | A row number selects that host. `0` then a typed host that is not listed is used and stored once (TP-GROK-CLI-52) |
@@ -198,6 +200,7 @@ When a preferred SPEC is stored, the chooser **MUST** show it at the **end** of 
 | 2026-11-27 | Active (1.0.1) | A loopback hosts line, including a large `0.0.0.0` block list, contributes no rows and must not stall the prompt; hosts-file rows stop at 64; the suite reads a fixture, not the live hosts file |
 | 2026-11-27 | Active (1.0.2) | Termux reads `${PREFIX}/etc/hosts` when that file is readable. `--uname-a` containing Android selects it. `GROK_CLI_HOST_OVERRIDE=multiuser` does not hide that switch |
 | 2026-11-27 | Active (1.0.3) | Termux host-list tests use `--rc-root`, `--uname-s`, and `--uname-a`. The fixture ssh config is the host list. `--rc-root` wins over `GROK_CLI_HOSTS_FILE` |
+| 2026-11-27 | Active (1.0.4) | Numbered rows are domain names only, in case-insensitive alphabetical order. An IPv4 address is not a row. A typed or argv address is still accepted and stored |
 
 ---
 
@@ -211,6 +214,6 @@ When a preferred SPEC is stored, the chooser **MUST** show it at the **end** of 
 **Matrix:** `reviews/requirement-test-matrix.md`  
 **Map:** `reviews/test-plan.md`.
 
-**Last Updated**: 2026-11-27 (1.0.3 — Termux host-list tests use `--rc-root`, `--uname-s`, and `--uname-a`)  
+**Last Updated**: 2026-11-27 (1.0.4 — numbered rows are domain names only, A to Z; an IPv4 address is not a row)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

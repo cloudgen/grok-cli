@@ -1229,18 +1229,18 @@ SSHCFG
             GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
             GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
             GROK_CLI_SSH_LOG="${_ssh_log}" \
-            PTY_IN="6
+            PTY_IN="5
 carol
 " ci_pty_capture "${SCRIPT}" sync-to-remote)
-        assert_contains "TP-GROK-CLI-52 lists hosts-file address" "${_pty}" "1. 192.0.2.10"
+        assert_contains "TP-GROK-CLI-52 lists hosts-file alias" "${_pty}" "1. box
+"
         assert_contains "TP-GROK-CLI-52 lists hosts-file name" "${_pty}" "2. box.example.com"
-        assert_contains "TP-GROK-CLI-52 lists hosts-file alias" "${_pty}" "3. box
+        assert_contains "TP-GROK-CLI-52 lists ssh Host" "${_pty}" "3. desk
 "
-        assert_contains "TP-GROK-CLI-52 lists ssh Host" "${_pty}" "4. desk
-"
-        assert_contains "TP-GROK-CLI-52 lists ssh HostName" "${_pty}" "5. desk.example.com"
-        assert_contains "TP-GROK-CLI-52 lists sync history" "${_pty}" "6. from-history.example"
-        assert_contains "TP-GROK-CLI-52 lists preferred host" "${_pty}" "7. kept.example"
+        assert_contains "TP-GROK-CLI-52 lists ssh HostName" "${_pty}" "4. desk.example.com"
+        assert_contains "TP-GROK-CLI-52 lists sync history" "${_pty}" "5. from-history.example"
+        assert_contains "TP-GROK-CLI-52 lists preferred host" "${_pty}" "6. kept.example"
+        assert_not_contains "TP-GROK-CLI-52 omits hosts-file address" "${_pty}" "192.0.2.10"
         assert_contains "TP-GROK-CLI-52 offers outside entry" "${_pty}" "0. Enter a host"
         assert_contains "TP-GROK-CLI-52 choose prompt" "${_pty}" "Choose a number, or type a host:"
         assert_not_contains "TP-GROK-CLI-52 skips localhost" "${_pty}" "localhost"
@@ -1292,10 +1292,13 @@ dave
             PTY_TIMEOUT=6 PTY_IN="1
 carol
 " ci_pty_capture "${SCRIPT}" sync-to-remote)
-        assert_contains "TP-GROK-CLI-52 block list still shows address" "${_pty}" \
-            "1. 192.0.2.10"
-        assert_contains "TP-GROK-CLI-52 block list still shows name" "${_pty}" \
+        assert_contains "TP-GROK-CLI-52 block list shows domain" "${_pty}" \
+            "1. box
+"
+        assert_contains "TP-GROK-CLI-52 block list shows name" "${_pty}" \
             "2. box.example.com"
+        assert_not_contains "TP-GROK-CLI-52 block list omits address" "${_pty}" \
+            "192.0.2.10"
         assert_contains "TP-GROK-CLI-52 block list offers outside entry" "${_pty}" \
             "0. Enter a host"
         assert_not_contains "TP-GROK-CLI-52 block list skips blocked name" "${_pty}" \
@@ -1303,7 +1306,7 @@ carol
         assert_not_contains "TP-GROK-CLI-52 block list skips localhost" "${_pty}" \
             "localhost"
         assert_contains "TP-GROK-CLI-52 block list number pick scp" "$(cat "${_scp_log}")" \
-            "carol@192.0.2.10:.grok/auth.json"
+            "carol@box:.grok/auth.json"
 
         # Termux mimic via the well-known switches. --rc-root is the tmp
         # fixture. --uname-s Linux and --uname-a ... Android select Termux.

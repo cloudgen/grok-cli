@@ -46,7 +46,7 @@
 # Single-file ship unit under src/; local install to ~/.local/bin.
 #
 # APP NAME: hard-assign APP_NAME="grok-cli"
-# VERSION: hard-assign VERSION="1.8.54"
+# VERSION: hard-assign VERSION="1.8.55"
 #
 # =============================================================================
 set -u  # Treat unset variables as error (defensive)
@@ -62,7 +62,7 @@ APP_NAME="grok-cli"
 : "${SHORT_DESCRIPTION:=${APP_DESC}}"
 : "${DESCRIPTION:=POSIX /bin/sh CLI: install, uninstall, where-is-me, version, about, help, menu, version-check, self-update, self-uninstall, setup, update-grok, reinstall, run, check-session, backup, sync-auth, sync-auth-from-remote, sync-auth-to-remote, sync-to-remote, add-crontab, print-sudoers, print-sudoers-install-script, remove-project-sudoers, generate-sudoer-request, submit-sudoer-request, rc-test.}"
 # Product version SSOT (semver). Extractors use: grep '^VERSION="'
-VERSION="1.8.54"
+VERSION="1.8.55"
 : "${VERSION:=1.8.43}"
 APP_VERSION="${VERSION}"
 # Repository identity SSOT (git host owner/repo for project-repository alignment).
@@ -6189,17 +6189,31 @@ ${_add}"
     unset _add _add_key
 }
 
+# Numbered-list rows are domain names. An IPv4 address is not a row.
+# Persistence still stores an address the operator typed or passed.
+gc_sync_host_add_domain() {
+    gc_sync_host_trim_line "${1-}"
+    _dom="${GC_SYNC_TRIM}"
+    if gc_host_is_ipv4 "${_dom}"; then
+        unset _dom
+        return 0
+    fi
+    gc_sync_host_add "${_dom}"
+    unset _dom
+}
+
 # =============================================================================
 # gc_sync_host_list_build() - OS hosts file, ssh config, then sync history
 # =============================================================================
 #
 # GENERAL PURPOSE:
-# Fill GC_SYNC_HOST_LIST in source order, one host per line, no duplicates.
-# A hosts line is an address then names. Loopback and any line whose first
-# token is not an IPv4 address (IPv6, a block list of 0.0.0.0 name) contribute
-# no rows. The hosts-file part stops at 64 rows so a huge file cannot stall
-# the prompt. Does not follow ssh Include. A Host pattern with * or ? is not
-# a row. HostName under a wildcard-only Host is not a row.
+# Fill GC_SYNC_HOST_LIST with domain names only, then sort A to Z.
+# A hosts line is an address then names. The address is not a row. Loopback
+# and any line whose first token is not an IPv4 address (IPv6, a block list
+# of 0.0.0.0 name) contribute no rows. The hosts-file part stops at 64
+# domain rows so a huge file cannot stall the prompt. Does not follow ssh
+# Include. A Host pattern with * or ? is not a row. HostName under a
+# wildcard-only Host is not a row. An IPv4 Host or HostName is not a row.
 #
 # ALIGNMENT:
 # - requirement-hosts-number-lists.md
@@ -6217,8 +6231,9 @@ gc_sync_hosts_from_os_file() {
         GC_SYNC_TAB=$(printf '\t')
     fi
     # One awk pass drops loopback and block-list lines and stops at 64
-    # computer lines. A per-line filter is not used. No awk: the shell
-    # loop below does the same, with a fast skip for 0.0.0.0 / 127. lines.
+    # lines that carry a name. An address-only line is not one of those.
+    # A per-line filter is not used. No awk: the shell loop below does the
+    # same, with a fast skip for 0.0.0.0 / 127. lines.
     _os_src="${_osf}"
     _os_filt=""
     _os_awk=$(command -v awk 2>/dev/null || true)
@@ -6235,7 +6250,7 @@ BEGIN { kept = 0 }
     sub(/ +$/, "", line)
     if (line == "") next
     n = split(line, f, / +/)
-    if (n < 1) next
+    if (n < 2) next
     addr = f[1]
     if (index(addr, ":") > 0) next
     if (addr == "0.0.0.0" || addr == "255.255.255.255") next
@@ -6277,10 +6292,6 @@ BEGIN { kept = 0 }
         if ! gc_host_is_ipv4 "${_os_addr}"; then
             continue
         fi
-        gc_sync_host_add "${_os_addr}"
-        if [ "${GC_SYNC_HOST_COUNT}" -ge 64 ]; then
-            break
-        fi
         while [ -n "${_os_rest}" ]; do
             case "${_os_rest}" in
                 ' '*) _os_rest=${_os_rest# }; continue ;;
@@ -6290,7 +6301,7 @@ BEGIN { kept = 0 }
                 *' '*) _os_rest=${_os_rest#* } ;;
                 *) _os_rest="" ;;
             esac
-            gc_sync_host_add "${_os_tok}"
+            gc_sync_host_add_domain "${_os_tok}"
             if [ "${GC_SYNC_HOST_COUNT}" -ge 64 ]; then
                 break 2
             fi
@@ -6355,7 +6366,7 @@ gc_sync_hosts_from_ssh_config() {
                         '') continue ;;
                     esac
                     _ssh_before=${GC_SYNC_HOST_COUNT}
-                    gc_sync_host_add "${_sc_tok}"
+                    gc_sync_host_add_domain "${_sc_tok}"
                     if [ "${GC_SYNC_HOST_COUNT}" -gt "${_ssh_before}" ]; then
                         _ssh_concrete=1
                     elif gc_sync_to_host_ok "${_sc_tok}"; then
@@ -6366,7 +6377,7 @@ gc_sync_hosts_from_ssh_config() {
             hostname)
                 if [ "${_ssh_concrete}" -eq 1 ]; then
                     _sc_tok=${_sc_rest%% *}
-                    gc_sync_host_add "${_sc_tok}"
+                    gc_sync_host_add_domain "${_sc_tok}"
                 fi
                 ;;
         esac
@@ -6382,7 +6393,7 @@ gc_sync_hosts_from_history_file() {
         return 0
     fi
     while IFS= read -r _hs_line || [ -n "${_hs_line}" ]; do
-        gc_sync_host_add "${_hs_line}"
+        gc_sync_host_add_domain "${_hs_line}"
     done < "${_hsf}"
     unset _hsf _hs_line
 }
@@ -6399,10 +6410,48 @@ gc_sync_host_list_build() {
         _pref_host="${GC_REMOTE_HOST}"
         GC_REMOTE_USER=""
         GC_REMOTE_HOST=""
-        gc_sync_host_add "${_pref_host}"
+        gc_sync_host_add_domain "${_pref_host}"
         unset _pref_host
     fi
     unset _pref_one
+    gc_sync_host_list_sort
+}
+
+# Case-insensitive A to Z. The first spelling already stored stays.
+# A missing sort leaves the domain list in source order.
+gc_sync_host_list_sort() {
+    [ -n "${GC_SYNC_HOST_LIST}" ] || return 0
+    _sort_in=$(util_mktemp hostsort)
+    _sort_out=$(util_mktemp hostsort)
+    if [ -z "${_sort_in}" ] || [ -z "${_sort_out}" ]; then
+        rm -f "${_sort_in}" "${_sort_out}"
+        unset _sort_in _sort_out
+        return 0
+    fi
+    printf '%s\n' "${GC_SYNC_HOST_LIST}" > "${_sort_in}" || {
+        rm -f "${_sort_in}" "${_sort_out}"
+        unset _sort_in _sort_out
+        return 0
+    }
+    if ! LC_ALL=C sort -f "${_sort_in}" > "${_sort_out}" 2>/dev/null; then
+        rm -f "${_sort_in}" "${_sort_out}"
+        unset _sort_in _sort_out
+        return 0
+    fi
+    GC_SYNC_HOST_LIST=""
+    GC_SYNC_HOST_COUNT=0
+    while IFS= read -r _sort_one || [ -n "${_sort_one}" ]; do
+        [ -n "${_sort_one}" ] || continue
+        if [ -z "${GC_SYNC_HOST_LIST}" ]; then
+            GC_SYNC_HOST_LIST="${_sort_one}"
+        else
+            GC_SYNC_HOST_LIST="${GC_SYNC_HOST_LIST}
+${_sort_one}"
+        fi
+        GC_SYNC_HOST_COUNT=$((GC_SYNC_HOST_COUNT + 1))
+    done < "${_sort_out}"
+    rm -f "${_sort_in}" "${_sort_out}"
+    unset _sort_in _sort_out _sort_one
 }
 
 # =============================================================================

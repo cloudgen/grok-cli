@@ -1,6 +1,6 @@
 # grok-cli - Alternative online installer for xAI grok
 
-![Version](https://img.shields.io/badge/Version-1.8.54-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.8.55-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 [![CIAO](https://img.shields.io/badge/Philosophy-CIAO%20(Caution%20%E2%80%A2%20Intentional%20%E2%80%A2%20Anti--fragile%20%E2%80%A2%20Over--engineered)-purple.svg)](https://github.com/cloudgen/ciao)
 [![Stars](https://img.shields.io/github/stars/cloudgen/grok-cli?style=flat-square)](https://github.com/cloudgen/grok-cli)
@@ -84,7 +84,7 @@ If grok already **runs** on this host, a real terminal offers keep / reinstall /
 
 ```text
 $ grok-cli setup
-[INFO] **grok-cli**(*1.8.54*) — setup
+[INFO] **grok-cli**(*1.8.55*) — setup
 [INFO] grok is already installed at ~/.grok/bin/grok.
 1. keep: Leave the existing grok
 2. reinstall: Remove existing grok and install again
@@ -174,7 +174,7 @@ After install, on a terminal:
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.54*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.55*) — Alternative online installer for xAI grok
 [INFO] checking session (grok -p hello, timeout 14s)...
 [INFO] logged out
 [INFO] backup features are not available for logged-out environment.
@@ -214,7 +214,7 @@ On Termux / Git Bash / Windows cmd, **backup**, **sync-auth**, and **sudoers** a
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.54*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.55*) — Alternative online installer for xAI grok
 [INFO] logged out
 [INFO] backup, sync-auth and sudoers features are not available in termux.
 [INFO] backup features are not available for logged-out environment.
@@ -229,7 +229,7 @@ Live capture on a multi-user host that is **logged in**:
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.54*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.55*) — Alternative online installer for xAI grok
 [INFO] checking session (grok -p hello, timeout 14s)...
 [INFO] logged in
 [INFO] sync-auth and sync-auth-from-remote features are not available for logged-in environment.
@@ -377,7 +377,7 @@ On a terminal, `sync-auth-from-remote`, `sync-auth-to-remote`, and `sync-to-remo
 
 ![How the sync host list is built](images/grok-sync-hosts.png)
 
-The hosts file comes first. A line is an address, then names. Loopback, IPv6, and a `0.0.0.0` block list add no rows, so a large Termux hosts file still reaches the question. A real IPv4 line lists that address and each later name. That part of the list stops at 64 rows. Next is `~/.ssh/config` (`Host` and `HostName`; no `Include`; a name with `*` or `?` is not a row). Then hosts already used, in `~/.local/grok-cli/sync-hosts` (mode `0600`, each host once). A preferred remote adds its host only when that host is not already listed. `sync-to-remote` does not write `preferred-remote`. Linux and macOS read `/etc/hosts`. Termux reads `$PREFIX/etc/hosts` when `PREFIX` is set and that file is readable, because Android `/etc/hosts` is loopback or a `0.0.0.0` block list. A missing prefix file falls back to `/etc/hosts`. The figure is a capture of `grok-cli sync-to-remote` at **1.8.54**. That hosts file also held 4,000 `0.0.0.0` lines. Those lines are not rows. The terminal does not ask how many hosts. Choosing a row asks for the login name.
+The hosts file comes first. A line is an address, then names. The numbered list shows domain names only, in alphabetical order. An address is not a row. You can still type a name or an address. Loopback, IPv6, and a `0.0.0.0` block list add no rows, so a large Termux hosts file still reaches the question. A real IPv4 line lists each later domain name, including a single label such as `box`. That part of the list stops at 64 domain rows. Next is `~/.ssh/config` (`Host` and `HostName`; no `Include`; a name with `*` or `?` is not a row; an address is not a row). Then hosts already used, in `~/.local/grok-cli/sync-hosts` (mode `0600`, each host once). A preferred remote adds its host only when that host is not already listed. `sync-to-remote` does not write `preferred-remote`. Linux and macOS read `/etc/hosts`. Termux reads `$PREFIX/etc/hosts` when `PREFIX` is set and that file is readable, because Android `/etc/hosts` is loopback or a `0.0.0.0` block list. A missing prefix file falls back to `/etc/hosts`. The figure is a capture of `grok-cli sync-to-remote` at **1.8.55**. That hosts file also held 4,000 `0.0.0.0` lines. Those lines are not rows. The printed names are A to Z. The terminal does not ask how many hosts. Choosing a row asks for the login name.
 
 ## Platform Compatibility
 
@@ -513,6 +513,8 @@ Keep changes surgical. Honor **CIAO-Lite Protection Zones** in `src/grok-cli`. P
 MIT License — see [`LICENSE.md`](./LICENSE.md).
 
 ## Last Update
+
+2026-11-27 — version **1.8.55**: the numbered host list shows domain names only, in alphabetical order. An IPv4 address is not a row. You can still type a name or an address. The README figure `images/grok-sync-hosts.png` is that screen.
 
 2026-11-27 — version **1.8.54**: menu **17** opens the numbered host list, then asks the login name. It does not ask how many computers. The command line still takes `N HOST USER`. The README figure `images/grok-sync-hosts.png` is that screen. Termux reads `$PREFIX/etc/hosts`.
 

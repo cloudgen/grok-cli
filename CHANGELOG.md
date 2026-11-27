@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.8.55] - 2026-11-27
+
+### Changed
+
+- **Hosts number list.** The numbered list is domain names only, in case-insensitive alphabetical order (`LC_ALL=C sort -f`). An IPv4 address from the hosts file, `~/.ssh/config`, `sync-hosts`, or the preferred remote is not a row. A single label such as `box` stays a row. Typing a host, or passing one on the command line, still accepts an address, and a successful sync still stores that address. The hosts-file part stops at 64 domain rows. Law: `requirement-hosts-number-lists` **1.0.4**. Suite **TP-GROK-CLI-52**.
+
 ## [1.8.54] - 2026-11-27
 
 ### Removed
