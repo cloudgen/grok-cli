@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-shell-cli-default-interaction.md  
-**Status**: Active (Version 2.28.0)  
+**Status**: Active (Version 2.28.1)  
 **Area**: shell  
 **Key**: `requirement-shell-cli-default-interaction`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -32,7 +32,7 @@ Typing only `grok-cli` at a real terminal shows the numbered start list. In a sc
 | Pull auth from the global store | Auth **13** `sync-auth`, listed only when **logged out** on a multi-user host | `grok-cli` then `1` then `13` |
 | Pull from another host | Auth **12**, listed only when **logged out** | `grok-cli` then `1` then `12` |
 | Push to another host | Typed command. Not a numbered row. Still runs when this grok is already logged in | `grok-cli sync-auth-to-remote user@host` |
-| Push ~/.grok to several hosts | Auth **17**. Asks how many, then each remote host and remote user. Checks `~/.grok` exists. Still runs when logged in. `--json` does not prompt | `grok-cli` then `1` then `17`, or `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
+| Push ~/.grok to one host from the menu | Auth **17**. Shows the numbered host list, then asks the remote user. Does not ask how many. Checks `~/.grok` exists. Still runs when logged in. `--json` does not prompt | `grok-cli` then `1` then `17`, or `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
 | Install the timers | Auth **14** | `grok-cli` then `1` then `14` |
 | Install grok from x.ai | Auth **15** `setup` | `grok-cli` then `1` then `15` |
 | Reinstall grok | Auth **16** | `grok-cli` then `1` then `16` |
@@ -176,7 +176,7 @@ The five command rows are **51–55**. Exit **MUST** be **9**. **Back MUST** be 
 
 ### 2.4b grok-auth submenu
 
-Choosing **1** / `grok-auth` **MUST** print this list. Numbers are fixed. A hidden row is not printed and is not a choice. **11** `backup` (logged in, multi-user) pushes `~/.grok/auth.*` to the global store. **13** `sync-auth` (logged out, multi-user) copies that store into `~/.grok`. **12** `sync-auth-from-remote` is the remote pull. **17** `sync-to-remote` asks for a host and user list, then copies `~/.grok/auth.*` onto each remote `~/.grok`. `sync-auth-to-remote` is not on this list.
+Choosing **1** / `grok-auth` **MUST** print this list. Numbers are fixed. A hidden row is not printed and is not a choice. **11** `backup` (logged in, multi-user) pushes `~/.grok/auth.*` to the global store. **13** `sync-auth` (logged out, multi-user) copies that store into `~/.grok`. **12** `sync-auth-from-remote` is the remote pull. **17** `sync-to-remote` shows the numbered host list, then asks the login name, then copies `~/.grok/auth.*` onto that remote `~/.grok`. It does not ask how many. `sync-auth-to-remote` is not on this list.
 
 | # | Command | When listed | Label |
 |---|---------|-------------|-------|
@@ -186,7 +186,7 @@ Choosing **1** / `grok-auth` **MUST** print this list. Numbers are fixed. A hidd
 | 14 | `add-crontab` | always | `add-crontab: Add backup and sync-auth jobs to this login's crontab` |
 | 15 | `setup` | always | `setup: Install grok from x.ai` |
 | 16 | `reinstall` | always | `reinstall: Remove existing grok and install again` |
-| 17 | `sync-to-remote` | always (every host, both sessions) | `sync-to-remote: Ask for remote hosts and users, then copy ~/.grok/auth.* onto each ~/.grok` |
+| 17 | `sync-to-remote` | always (every host, both sessions) | `sync-to-remote: Numbered host list, or type a host, then the login name, then copy ~/.grok/auth.* onto that ~/.grok` |
 | **0** | **Back** | submenu | return to the top list |
 | **9** | **Exit** | every layer | leave the menu |
 
@@ -328,6 +328,6 @@ Future agents **MUST NOT**:
 
 ---
 
-**Last Updated**: 2026-11-17 (2.28.0 — auth **17** is `sync-to-remote` on every host and in both sessions; **18** is not an auth row. 2.27.0 kept front **5** / **6** / **7**.)  
+**Last Updated**: 2026-11-27 (2.28.1 — auth **17** shows the numbered host list, then asks the login name. It does not ask how many. 2.28.0 put `sync-to-remote` on every host and in both sessions.)  
 **Owner**: product  
 **Alignment**: `requirement-shell-cli-zero-arguments` · `requirement-shell-cli-interface` · `requirement-shell-cli-language` · `requirement-shell-interactive-vs-noninteractive` · `requirement-shell-output-requirements` · `requirement-shell-internal-volatile-timer` (`--debug` elapsed) · `requirement-grok-auth-backup` (session probe) · `requirement-domain-grok-cli` (no `restore`) · CIAO / CIAO-Lite

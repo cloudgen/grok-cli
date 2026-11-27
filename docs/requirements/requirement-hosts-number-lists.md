@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-hosts-number-lists.md  
-**Status**: Active (Version 1.0.1)  
+**Status**: Active (Version 1.0.3)  
 **Area**: backup  
 **Key**: `requirement-hosts-number-lists`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -64,11 +64,14 @@ The read **MUST** stay in the current shell. **MUST NOT** capture it with `$(...
 
 | Host | Path |
 |------|------|
-| Linux, Termux, macOS, and any host that is not Windows, Git Bash, MSYS, or Cygwin | `/etc/hosts` |
+| Linux, macOS, and any host that is not Windows, Git Bash, MSYS, Cygwin, or Termux | `/etc/hosts` |
+| Termux | `${PREFIX}/etc/hosts` when `PREFIX` is set and that file is readable. Otherwise `/etc/hosts`. Android `/etc/hosts` is loopback or a `0.0.0.0` block list and **MUST NOT** be the list when the prefix file is readable |
 | Git Bash, MSYS, or Cygwin | `/etc/hosts` when that file is readable; otherwise `$SYSTEMROOT/System32/drivers/etc/hosts` (a `C:\Windows` root **MAY** be read as `/c/Windows/System32/drivers/etc/hosts`) |
 | Windows cmd (`OS=Windows_NT`, not Git Bash / Cygwin / WSL) | `%SystemRoot%\System32\drivers\etc\hosts` |
 
-Tests **MAY** set `GROK_CLI_HOSTS_FILE` to a fixture path. When that variable is set and non-empty, it **MUST** be the only hosts file read.
+Termux detect for this path is `TERMUX_VERSION`, `GROK_CLI_HOST_OVERRIDE=termux`, `PREFIX` with a readable `${PREFIX}/etc/hosts` (unless `GROK_CLI_HOST_OVERRIDE` is `multiuser`, `gitbash`, or `windows-cmd`), or `util_uname` reporting Android. The well-known test-purpose switch `--uname-a` that contains `Android` **MUST** select the prefix file. `GROK_CLI_HOST_OVERRIDE=multiuser` **MUST NOT** hide that switch. **MUST NOT** hard-code a Termux app-files root. **MUST NOT** call `uname` when `PREFIX` is unset or `${PREFIX}/etc/hosts` is missing.
+
+Tests **MAY** set `GROK_CLI_HOSTS_FILE` to a fixture path. When that variable is set and non-empty, and `--rc-root` is absent, it **MUST** be the only hosts file read.
 
 A missing or unreadable file **MUST** contribute no rows. It **MUST NOT** fail the sync.
 
@@ -82,7 +85,17 @@ Parse rules:
 6. The hosts-file part of the list **MUST** stop at **64** rows. Later hosts-file rows are omitted. `~/.ssh/config` and sync history are not part of that cap. A typed host still works.
 7. Reading the hosts file **MUST NOT** fork a text filter per line. When `awk` is on `PATH`, one `awk` pass **MAY** drop loopback lines and stop after **64** computer lines. Without `awk`, the shell loop does the same job. A file of a hundred thousand `0.0.0.0 name` lines **MUST** still reach the choice prompt.
 
-The Core suite **MUST** point `GROK_CLI_HOSTS_FILE` at a fixture for every case. It **MUST NOT** read the computer’s live hosts file. On Termux that file is often a block list large enough to miss the suite’s PTY bound.
+The Core suite **MUST** point `GROK_CLI_HOSTS_FILE` at a fixture for every case except the Termux host-config case. That case passes `--rc-root` (a tmp folder), `--uname-s Linux`, and `--uname-a` with `Android` in the line. `--rc-root` wins over `GROK_CLI_HOSTS_FILE` and `GROK_CLI_SSH_CONFIG`. `GROK_CLI_HOST_OVERRIDE=multiuser` **MUST NOT** hide `--uname-a`. The fixture holds `usr/etc/hosts` (Termux prefix hosts), `etc/hosts` (Android hosts), and `.ssh/config` (the host config). It **MUST NOT** read the computer’s live hosts file or live `~/.ssh/config`. On Termux the live `/etc/hosts` is often a block list large enough to miss the suite’s PTY bound.
+
+When `--rc-root DIR` is set:
+
+| File under `DIR` | Role |
+|------------------|------|
+| `usr/etc/hosts` | Termux `${PREFIX}/etc/hosts` when `--uname-a` contains `Android` and this file is readable |
+| `etc/hosts` | Hosts file for every other `--rc-root` run, and the fallback when the prefix file is missing |
+| `.ssh/config` | This run’s ssh client config |
+
+A `Host` line in that config is a row. `Host *` is not. `HostName` under `Host *` is not.
 
 ### 2.3 SSH client config
 
@@ -149,6 +162,7 @@ When a preferred SPEC is stored, the chooser **MUST** show it at the **end** of 
 5. Follow ssh `Include`, or turn `Host *` into a row.
 6. Write this list into `/etc/hosts` or into another login’s ssh config.
 7. Turn a loopback hosts line, including a `0.0.0.0` block list, into numbered rows, or let that file stall the prompt.
+8. On Termux, read Android `/etc/hosts` instead of `${PREFIX}/etc/hosts` when that prefix file is readable, or let `GROK_CLI_HOST_OVERRIDE=multiuser` hide `--uname-a` Android.
 
 ---
 
@@ -158,6 +172,7 @@ When a preferred SPEC is stored, the chooser **MUST** show it at the **end** of 
 |----|-----------|
 | AC-1 | TTY `sync-to-remote` prints unique rows from the hosts fixture, `~/.ssh/config`, `sync-hosts`, and the preferred-remote host, then `0. Enter a host` (TP-GROK-CLI-52) |
 | AC-1b | A hosts fixture of several thousand `0.0.0.0 name` lines plus one real host does not list the blocked names, still lists that host, and reaches the prompt inside the suite PTY bound (TP-GROK-CLI-52) |
+| AC-1c | `--rc-root` plus `--uname-s Linux` and `--uname-a` containing Android lists `Host` and `HostName` from `${DIR}/.ssh/config`, and does not list loopback, a `0.0.0.0` name, or `HostName` under `Host *` (TP-GROK-CLI-52) |
 | AC-2 | A row number selects that host. `0` then a typed host that is not listed is used and stored once (TP-GROK-CLI-52) |
 | AC-3 | An argv sync stores the host in `sync-hosts` mode `0600` under persistence, and a second run does not add a second line (TP-GROK-CLI-52) |
 | AC-4 | TTY `sync-auth-from-remote` still shows `Choose a number, or type a host`, and a stored SPEC is the default at the end of that prompt (TP-GROK-CLI-34 · TP-GROK-CLI-41) |
@@ -181,6 +196,8 @@ When a preferred SPEC is stored, the chooser **MUST** show it at the **end** of 
 |------|--------|------|
 | 2026-11-24 | Active (1.0.0) | Numbered hosts from the OS hosts file, `~/.ssh/config`, and sync history; row 0 and a typed host; `sync-hosts` stores each host once |
 | 2026-11-27 | Active (1.0.1) | A loopback hosts line, including a large `0.0.0.0` block list, contributes no rows and must not stall the prompt; hosts-file rows stop at 64; the suite reads a fixture, not the live hosts file |
+| 2026-11-27 | Active (1.0.2) | Termux reads `${PREFIX}/etc/hosts` when that file is readable. `--uname-a` containing Android selects it. `GROK_CLI_HOST_OVERRIDE=multiuser` does not hide that switch |
+| 2026-11-27 | Active (1.0.3) | Termux host-list tests use `--rc-root`, `--uname-s`, and `--uname-a`. The fixture ssh config is the host list. `--rc-root` wins over `GROK_CLI_HOSTS_FILE` |
 
 ---
 
@@ -194,6 +211,6 @@ When a preferred SPEC is stored, the chooser **MUST** show it at the **end** of 
 **Matrix:** `reviews/requirement-test-matrix.md`  
 **Map:** `reviews/test-plan.md`.
 
-**Last Updated**: 2026-11-27  
+**Last Updated**: 2026-11-27 (1.0.3 — Termux host-list tests use `--rc-root`, `--uname-s`, and `--uname-a`)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

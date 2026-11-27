@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-shell-cli-interface.md  
-**Status**: Active (Version 2.16.3)  
+**Status**: Active (Version 2.16.4)  
 **Area**: shell  
 **Key**: `requirement-shell-cli-interface`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -127,7 +127,7 @@ In JSON mode, help **MUST NOT** dump long human text; return a short structured 
 | `sync-auth` | Type 0 | `gc_sync_auth` (domain) | Copy `/var/grok-cli/auth.*` into `~/.grok` without sudo; **skip** when grok is already logged in |
 | `sync-auth-from-remote` | Type 0 | `gc_sync_auth_from_remote` (domain) | `scp` remote `/var/grok-cli/auth.*` into `~/.grok`; SPEC is `user@IPv4`, IPv4, domain, or `user@domain`; **does not** use sudo; **skip** when grok is already logged in |
 | `sync-auth-to-remote` | Type 0 | `gc_sync_auth_to_remote` (domain) | `ssh` + `scp` this login’s `~/.grok/auth.*` onto the remote login’s `~/.grok`; same SPEC forms; **does not** use sudo; **still runs** when grok is already logged in; remote `auth.json` mode `0600`; not a numbered row |
-| `sync-to-remote` | Type 0 | `gc_sync_to_remote` (domain) | Ask for `N HOST USER` (N is 1–32), then copy `~/.grok/auth.*` onto each login’s `~/.grok`; **does not** use sudo; **still runs** when grok is already logged in; `--json` and `--quiet` do not prompt; auth menu **17**; does not write `preferred-remote` |
+| `sync-to-remote` | Type 0 | `gc_sync_to_remote` (domain) | TTY shows the numbered host list, then asks one remote user. It does not ask how many. Command operands stay `N HOST USER` (N is 1–32). Copy `~/.grok/auth.*` onto that login’s `~/.grok`; **does not** use sudo; **still runs** when grok is already logged in; `--json` and `--quiet` do not prompt; auth menu **17**; does not write `preferred-remote` |
 | `add-crontab` | Type 0 | `gc_add_crontab` (domain) | Install this login’s crontab jobs (backup every 30 min; sync-auth at :45) after **this** login’s backup grant exists — **does not** write `/etc` |
 | `print-sudoers` | Type 0 | `gc_print_sudoers` (domain) | Emit sudoers fragment for admin to install under `/etc/sudoers.d/` — **does not** write `/etc` itself |
 | `print-sudoers-install-script` | Type 0 | `gc_print_sudoers_install_script` (domain) | Write admin handoff script (no `/etc` write) |
@@ -351,9 +351,10 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | 2026-11-17 | Active 2.16.1 | Test-purpose `--uname-s` / `--uname-a`; behavior owned by `requirement-shell-script-coding` **1.2.0** |
 | 2026-11-18 | Active 2.16.2 | Well-known test-purpose verb `rc-test` and well-known switches `--uname-s WORD` / `--uname-a WORD`; sample; behavior owner `requirement-shell-script-coding` **1.2.1** |
 | 2026-11-18 | Active 2.16.3 | `rc-test` folder switch is `--rc-root`. Startup-file kind is `--rc`. Path-taking `--file` stays on other verbs |
+| 2026-11-27 | Active 2.16.4 | TTY `sync-to-remote` shows the numbered host list, then asks one remote user. It does not ask how many. Command operands stay `N HOST USER` |
 
 ---
 
-**Last Updated**: 2026-11-18 (2.16.3 — `rc-test` uses `--rc-root` and `--rc`. 2.16.2 named the well-known test-purpose set.)  
+**Last Updated**: 2026-11-27 (2.16.4 — TTY `sync-to-remote` does not ask how many. 2.16.3 made `rc-test` use `--rc-root` and `--rc`.)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

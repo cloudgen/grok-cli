@@ -36,7 +36,7 @@ This file is the kept list of commands `app_main` actually runs: name, function,
 | sync-auth | `gc_sync_auth` | you (Type 0) | missing | `sync-auth: Copy /var/grok-cli/auth.* into ~/.grok` |
 | sync-auth-from-remote | `gc_sync_auth_from_remote` | you (Type 0) | 2026-09-02 | `sync-auth-from-remote: Copy a remote host's auth.* into ~/.grok` |
 | sync-auth-to-remote | `gc_sync_auth_to_remote` | you (Type 0) | 2026-09-22 | `sync-auth-to-remote: Copy ~/.grok/auth.* onto a remote host` |
-| sync-to-remote | `gc_sync_to_remote` | you (Type 0) | 2026-11-17 | `sync-to-remote: Ask for remote hosts and users, then copy ~/.grok/auth.* onto each ~/.grok` |
+| sync-to-remote | `gc_sync_to_remote` | you (Type 0) | 2026-11-27 | `sync-to-remote: Numbered host list, or type a host, then the login name, then copy ~/.grok/auth.* onto that ~/.grok` |
 | uninstall | `inst_local_uninstall` | you (Type 0) | 2026-08-03 | `uninstall: Remove managed binary (confirm or --force); not sudoers` |
 | version | `app_version` | you (Type 0) | missing | `version: Show local version` |
 | where-is-me | `app_where_is_me` | you (Type 0) | 2026-08-03 | `where-is-me: Show running and install paths` |
@@ -51,5 +51,5 @@ A TTY main menu **MUST** print a numbered **top** list of families, then **9** E
 
 ---
 
-**Last Updated:** 2026-11-17 (table adds `sync-to-remote`; auth **17** always; **18** is not a row; `sync-auth-to-remote` stays typed-only; `restore` stays forbidden)  
+**Last Updated:** 2026-11-27 (`sync-to-remote` row is the numbered host list, then the login name. It does not ask how many. Auth **17** stays on every host. `sync-auth-to-remote` stays typed-only.)  
 **Alignment:** term `cli-routed-verb-table` · **`SK-CLI-ROUTED-VERB-TABLE`** · **`SK-CLI-DEFAULT-INTERACTION`**

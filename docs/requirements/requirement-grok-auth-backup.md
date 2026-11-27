@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-grok-auth-backup.md  
-**Status**: Active (Version 1.12.0)  
+**Status**: Active (Version 1.13.0)  
 **Area**: backup  
 **Key**: `requirement-grok-auth-backup`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -38,7 +38,7 @@ It supersedes folder-archive backup/retention law for this product.
 | Use the shared login | If grok is **not** already logged in, grok-cli copies those files into your `~/.grok` as 0600, no sudo. If grok **is** logged in, it does not copy | `grok-cli sync-auth` |
 | Pull from another host | Same login check; then `scp` that host’s store into your `~/.grok` | `grok-cli sync-auth-from-remote user@192.0.2.10` |
 | Push to another host | `ssh` + `scp` this login’s `~/.grok/auth.*` onto that login’s `~/.grok` (no sudo; still runs when this grok is already logged in) | `grok-cli sync-auth-to-remote user@192.0.2.10` |
-| Push to several hosts | Ask how many, then each remote host and remote user. On a terminal the host question is a numbered list (`requirement-hosts-number-lists`). Check `~/.grok` first. Copy `auth.*` onto each login’s `~/.grok`. Auth **17**. Still runs when logged in. `--json` does not prompt | `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
+| Push to one host from the menu | On a terminal, show the numbered host list, then ask the remote user. Do not ask how many. Check `~/.grok` first. Copy `auth.*` onto that login’s `~/.grok`. Auth **17**. Still runs when logged in. `--json` does not prompt. Command operands stay `N HOST USER` | `grok-cli sync-to-remote` · `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
 
 Jargon: you run these commands **as yourself**. The live question is `grok -p hello` (one prompt, then grok exits). grok-cli does **not** print grok’s answer.
 
@@ -133,7 +133,7 @@ A file under grok home can look valid while grok cannot talk to xAI (revoked ref
 2. **MUST** be Type 0. **MUST NOT** call `sudo`. **MUST NOT** write a remote `/var/grok-cli` store.  
 3. Operands **MUST** be `N HOST USER` repeated: `N` then that many host/user pairs. `N` is an integer **1–32** with no leading zero. `HOST` is IPv4 or a domain name. `USER` is required (login name: letters, digits, `_`, `.`, `-`, and it starts with a letter, `_`, or a digit). **MUST** reject a mismatched count, a dangling host, empty input, extra `@`, paths, and shell metacharacters.  
 4. **MUST** check this login’s grok home **before** any prompt. The directory **MUST** exist. `auth.json` **MUST** be a regular, non-empty, non-symlink file. Other `auth.*` files that are copied **MUST** be regular, non-empty, and not symlinks. A missing directory or a missing `auth.json` **MUST** fail closed. Next: `grok login`, then `grok-cli sync-to-remote N HOST USER`.  
-5. On a TTY, with no operands, and only after that check, **MAY** prompt for the count, then each host, then each user. The count and each user **MAY** use current-shell `prompt_ask` + `PROMPT_ASK_VALUE`. Each host question **MUST** follow **`requirement-hosts-number-lists`**. The read **MUST** stay in the current shell (**MUST NOT** `_spec=$(…)`). **MUST NOT** prompt when `JSON=1`, `QUIET=1`, or the process is off-TTY. Missing operands in those modes **MUST** fail closed with Next: `grok-cli sync-to-remote N HOST USER`. After each host’s copies succeed, **MUST** remember that host in persistence leaf **`sync-hosts`**.  
+5. On a TTY, with no operands, and only after that check, **MUST** show the hosts number list for one computer, then prompt for that remote user. **MUST NOT** prompt for a count. The user prompt **MAY** use current-shell `prompt_ask` + `PROMPT_ASK_VALUE`. The host question **MUST** follow **`requirement-hosts-number-lists`**. The read **MUST** stay in the current shell (**MUST NOT** `_spec=$(…)`). **MUST NOT** prompt when `JSON=1`, `QUIET=1`, or the process is off-TTY. Missing operands in those modes **MUST** fail closed with Next: `grok-cli sync-to-remote N HOST USER`. After the copies succeed, **MUST** remember that host in persistence leaf **`sync-hosts`**. Command operands stay `N HOST USER`.  
 6. Transport **MUST** be `ssh` and `scp` in **BatchMode** (no password hang). Overrides `GROK_CLI_SSH` and `GROK_CLI_SCP` for tests. Missing either binary **MUST** fail closed.  
 7. Remote dest **MUST** be that SSH login’s `~/.grok` (scp path `.grok/<basename>`). Before the copies, **MUST** `mkdir -p .grok` and `chmod 0700 .grok`. After each file lands, **MUST** `chmod 0600 .grok/<basename>` for a basename that matches `auth.` plus `[A-Za-z0-9_.-]`. Host and user **MUST NOT** be interpolated into the remote shell. A failed prepare, copy, or chmod **MUST** fail closed on that target and **MUST NOT** continue to the next host.  
 8. **MUST NOT** skip because this login’s grok session is **valid**. **MUST NOT** print **`No sync-auth for logged-in environment.`** for this verb. `--force` is not required.  
@@ -239,7 +239,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 14. Run live `grok -p hello` for login checking when `proot` is on PATH or the host is Termux. That class **MUST** use local auth cookies.  
 15. Skip `sync-auth-to-remote` because this login is already logged in, list `sync-auth-to-remote` on any numbered menu, write the remote `/var/grok-cli` store, or leave remote `auth.json` without mode `0600`.  
 16. Skip `sync-to-remote` because this login is already logged in, omit auth **17**, prompt under `--json` or `--quiet`, skip the `~/.grok` check, write `preferred-remote` from this verb, sudo the copy, or leave a remote `auth.*` file without mode `0600`.  
-17. Replace the TTY host question on `sync-auth-from-remote`, `sync-auth-to-remote`, or `sync-to-remote` with a prompt that hides the hosts number list, refuse a valid host that is not on that list, or store a duplicate line in `sync-hosts`.  
+17. Replace the TTY host question on `sync-auth-from-remote`, `sync-auth-to-remote`, or `sync-to-remote` with a prompt that hides the hosts number list, refuse a valid host that is not on that list, store a duplicate line in `sync-hosts`, or ask how many remote hosts before the list on `sync-to-remote`.  
 
 
 ## 5. Acceptance criteria
@@ -311,6 +311,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | 2026-10-10 | Active (1.10.3) | Logged-out not-available line follows default-interaction **2.26.0** (`backup` only) |
 | 2026-11-17 | Active (1.11.0) | `sync-to-remote` asks for a host and user list and copies `auth.*` onto each remote `~/.grok`; auth **17** always; `--json` does not prompt; does not write `preferred-remote` (default-interaction **2.28.0**) |
 | 2026-11-24 | Active (1.12.0) | TTY host question follows `requirement-hosts-number-lists`; successful sync remembers the host in `sync-hosts`; `sync-to-remote` still does not write `preferred-remote` |
+| 2026-11-27 | Active (1.13.0) | TTY `sync-to-remote` shows the host list, then asks the user. It does not ask how many. Command operands stay `N HOST USER` |
 
 ---
 
@@ -341,6 +342,6 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 **Matrix:** `reviews/requirement-test-matrix.md`  
 **Map:** `reviews/test-plan.md`.
 
-**Last Updated**: 2026-11-24 (1.12.0 — TTY host question is the hosts number list. 1.11.0 added `sync-to-remote` and auth **17**.)  
+**Last Updated**: 2026-11-27 (1.13.0 — TTY sync-to-remote does not ask how many.)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

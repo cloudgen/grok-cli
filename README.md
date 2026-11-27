@@ -1,6 +1,6 @@
 # grok-cli - Alternative online installer for xAI grok
 
-![Version](https://img.shields.io/badge/Version-1.8.52-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.8.54-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 [![CIAO](https://img.shields.io/badge/Philosophy-CIAO%20(Caution%20%E2%80%A2%20Intentional%20%E2%80%A2%20Anti--fragile%20%E2%80%A2%20Over--engineered)-purple.svg)](https://github.com/cloudgen/ciao)
 [![Stars](https://img.shields.io/github/stars/cloudgen/grok-cli?style=flat-square)](https://github.com/cloudgen/grok-cli)
@@ -41,7 +41,7 @@ It is **not** a second grok program and **not** official x.ai Termux support. Af
 - **Reinstall grok from the start list**: type `grok-cli reinstall`, or pick **reinstall** on the numbered list. Same fetch as `setup --force`. Keeps `auth.*`. Missing grok still installs. `setup` stays off the list.
 - **Start grok without auto-update**: type `grok-cli run` (or `grok-cli run -p hello`). On Termux this avoids the hang until Ctrl-Z. Missing grok → `grok-cli setup`.
 - **Prove grok is logged in**: on Termux/PRoot, `check-session` reads local `~/.grok/auth.json` cookies (live `grok -p hello` is skipped — it usually times out). On other hosts it still asks grok a one-line question (`grok -p hello`). Missing grok → `grok-cli setup`, then `grok login`.
-- **Optional shared login on one Linux host**: `backup` copies `~/.grok/auth.*` into `/var/grok-cli` as `root:root` `0644` (elevated probe uses **this** login’s grok home, not root’s); `sync-auth` copies that store into this login’s `~/.grok` with **no sudo** (skipped if grok is already logged in — prints `No sync-auth for logged-in environment.`); `sync-auth-from-remote` uses `scp` (same skip) and remembers the last remote; `sync-auth-to-remote` copies this login’s `~/.grok/auth.*` onto that remote login’s `~/.grok` (no sudo; still runs when this grok is already logged in); `sync-to-remote` asks how many hosts, then each remote host and remote user, checks `~/.grok`, and copies `auth.*` onto each login’s `~/.grok` (no sudo; still runs when logged in; auth menu **17**); `add-crontab` adds this login’s timers after **this** login’s backup grant exists
+- **Optional shared login on one Linux host**: `backup` copies `~/.grok/auth.*` into `/var/grok-cli` as `root:root` `0644` (elevated probe uses **this** login’s grok home, not root’s); `sync-auth` copies that store into this login’s `~/.grok` with **no sudo** (skipped if grok is already logged in — prints `No sync-auth for logged-in environment.`); `sync-auth-from-remote` uses `scp` (same skip) and remembers the last remote; `sync-auth-to-remote` copies this login’s `~/.grok/auth.*` onto that remote login’s `~/.grok` (no sudo; still runs when this grok is already logged in); `sync-to-remote` shows the numbered host list, then asks the login name, checks `~/.grok`, and copies `auth.*` onto that login’s `~/.grok` (no sudo; still runs when logged in; auth menu **17**; the command line stays `N HOST USER`); `add-crontab` adds this login’s timers after **this** login’s backup grant exists
 - **Optional passwordless backup grant** (only if you use `backup`): `print-sudoers` prints one line so this login may run `sudo grok-cli backup` without a password. A host admin installs that line. `generate-sudoer-request` / `submit-sudoer-request` hand the same grant to the named approver (`sudoer-adm`).
 - **Stops when it should**: grok missing or not answering, unauthorized copy into `/var/grok-cli`, unreadable store, failed grok download
 
@@ -84,7 +84,7 @@ If grok already **runs** on this host, a real terminal offers keep / reinstall /
 
 ```text
 $ grok-cli setup
-[INFO] **grok-cli**(*1.8.52*) — setup
+[INFO] **grok-cli**(*1.8.54*) — setup
 [INFO] grok is already installed at ~/.grok/bin/grok.
 1. keep: Leave the existing grok
 2. reinstall: Remove existing grok and install again
@@ -174,7 +174,7 @@ After install, on a terminal:
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.52*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.54*) — Alternative online installer for xAI grok
 [INFO] checking session (grok -p hello, timeout 14s)...
 [INFO] logged out
 [INFO] backup features are not available for logged-out environment.
@@ -193,7 +193,7 @@ Pick **1** for the auth list. Numbers **14–16** stay put when a row is hidden.
 14. add-crontab: *Add backup and sync-auth jobs to this login's crontab*
 15. setup: *Install grok from x.ai*
 16. reinstall: *Remove existing grok and install again*
-17. sync-to-remote: *Ask for remote hosts and users, then copy ~/.grok/auth.* onto each ~/.grok*
+17. sync-to-remote: *Numbered host list, or type a host, then the login name, then copy ~/.grok/auth.* onto that ~/.grok*
 0. Back
 9. Exit
 ```
@@ -205,7 +205,7 @@ The same pick while logged in keeps **17** and lists **11** instead of **12** an
 14. add-crontab: *Add backup and sync-auth jobs to this login's crontab*
 15. setup: *Install grok from x.ai*
 16. reinstall: *Remove existing grok and install again*
-17. sync-to-remote: *Ask for remote hosts and users, then copy ~/.grok/auth.* onto each ~/.grok*
+17. sync-to-remote: *Numbered host list, or type a host, then the login name, then copy ~/.grok/auth.* onto that ~/.grok*
 0. Back
 9. Exit
 ```
@@ -214,7 +214,7 @@ On Termux / Git Bash / Windows cmd, **backup**, **sync-auth**, and **sudoers** a
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.52*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.54*) — Alternative online installer for xAI grok
 [INFO] logged out
 [INFO] backup, sync-auth and sudoers features are not available in termux.
 [INFO] backup features are not available for logged-out environment.
@@ -229,7 +229,7 @@ Live capture on a multi-user host that is **logged in**:
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.52*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.54*) — Alternative online installer for xAI grok
 [INFO] checking session (grok -p hello, timeout 14s)...
 [INFO] logged in
 [INFO] sync-auth and sync-auth-from-remote features are not available for logged-in environment.
@@ -363,7 +363,8 @@ grok-cli sync-auth-from-remote user@192.0.2.10
 # Push this login's ~/.grok/auth.* onto that host's ~/.grok (no sudo):
 grok-cli sync-auth-to-remote user@192.0.2.10
 
-# Ask how many, then each remote host and remote user (auth menu 17):
+# Menu 17 shows the numbered host list, then asks the login name.
+# The command line still takes a count when you pass the computers yourself:
 grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob
 
 # After sudoer-adm approves THIS login's backup grant:
@@ -376,7 +377,7 @@ On a terminal, `sync-auth-from-remote`, `sync-auth-to-remote`, and `sync-to-remo
 
 ![How the sync host list is built](images/grok-sync-hosts.png)
 
-The hosts file comes first. A line is an address, then names. Loopback, IPv6, and a `0.0.0.0` block list add no rows, so a large Termux hosts file still reaches the question. A real IPv4 line lists that address and each later name. That part of the list stops at 64 rows. Next is `~/.ssh/config` (`Host` and `HostName`; no `Include`; a name with `*` or `?` is not a row). Then hosts already used, in `~/.local/grok-cli/sync-hosts` (mode `0600`, each host once). A preferred remote adds its host only when that host is not already listed. `sync-to-remote` does not write `preferred-remote`. Linux, Termux, and macOS read `/etc/hosts`. Termux does not switch that path to `$PREFIX/etc/hosts`.
+The hosts file comes first. A line is an address, then names. Loopback, IPv6, and a `0.0.0.0` block list add no rows, so a large Termux hosts file still reaches the question. A real IPv4 line lists that address and each later name. That part of the list stops at 64 rows. Next is `~/.ssh/config` (`Host` and `HostName`; no `Include`; a name with `*` or `?` is not a row). Then hosts already used, in `~/.local/grok-cli/sync-hosts` (mode `0600`, each host once). A preferred remote adds its host only when that host is not already listed. `sync-to-remote` does not write `preferred-remote`. Linux and macOS read `/etc/hosts`. Termux reads `$PREFIX/etc/hosts` when `PREFIX` is set and that file is readable, because Android `/etc/hosts` is loopback or a `0.0.0.0` block list. A missing prefix file falls back to `/etc/hosts`. The figure is a capture of `grok-cli sync-to-remote` at **1.8.54**. That hosts file also held 4,000 `0.0.0.0` lines. Those lines are not rows. The terminal does not ask how many hosts. Choosing a row asks for the login name.
 
 ## Platform Compatibility
 
@@ -512,6 +513,10 @@ Keep changes surgical. Honor **CIAO-Lite Protection Zones** in `src/grok-cli`. P
 MIT License — see [`LICENSE.md`](./LICENSE.md).
 
 ## Last Update
+
+2026-11-27 — version **1.8.54**: menu **17** opens the numbered host list, then asks the login name. It does not ask how many computers. The command line still takes `N HOST USER`. The README figure `images/grok-sync-hosts.png` is that screen. Termux reads `$PREFIX/etc/hosts`.
+
+2026-11-27 — version **1.8.53**: on Termux the numbered host list reads `$PREFIX/etc/hosts` when that file is readable. Android `/etc/hosts` is loopback or a `0.0.0.0` block list and was an empty list. `--uname-a` containing `Android` selects the prefix file.
 
 2026-11-27 — version **1.8.52**: a hosts line that points at loopback, including a large `0.0.0.0` block list, is not offered as a sync computer and does not stall the host question. Real IPv4 lines are still listed, up to 64 from the hosts file. You can still type a host that is not on the list. The README figure `images/grok-sync-hosts.png` shows that list.
 

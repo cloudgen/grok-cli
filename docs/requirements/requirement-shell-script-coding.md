@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-shell-script-coding.md  
-**Status**: Active (Version 1.2.2)  
+**Status**: Active (Version 1.2.3)  
 **Area**: shell  
 **Key**: `requirement-shell-script-coding`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -75,7 +75,7 @@ This file says how grok-cli’s ship unit must be written: one `/bin/sh` file, `
 9. Human help lists both switches under the test-purpose heading, apart from operational verbs. JSON help names the switches and does not print a sample host line as a command. Dual mention: `requirement-shell-cli-interface`.
 10. The operand is not a command token. `grok-cli --uname-s Linux` with no verb is still empty argv (`requirement-shell-cli-zero-arguments`).
 11. A test that needs a foreign `uname -s` or `uname -a` **MUST** pass these switches. **MUST NOT** create, replace, or chmod a PATH file whose basename is `uname`.
-12. These two switches are the well-known test-purpose switches for any command. The well-known test-purpose verb is `rc-test` (`requirement-shell-path-and-shell-support`).
+12. `--uname-s` and `--uname-a` are well-known test-purpose switches for any command. `--rc-root DIR` is the third. `DIR` is a tmp folder the test creates. For a host-list run it holds `etc/hosts`, `usr/etc/hosts` (Termux prefix hosts), and `.ssh/config`. It **MUST** win over `GROK_CLI_HOSTS_FILE` and `GROK_CLI_SSH_CONFIG`. It **MUST NOT** read the live hosts file or the live `~/.ssh/config`. A Termux host-list test **MUST** pass `--uname-s Linux` and `--uname-a` with `Android` in the line, and **MUST** put the `Host` lines under that `--rc-root`. The well-known test-purpose verb is `rc-test` (`requirement-shell-path-and-shell-support`). `rc-test --rc-root` is the same folder switch.
 
 | Token | Class |
 |-------|--------|
@@ -96,10 +96,11 @@ grok-cli --uname-a "Linux localhost 0.0 x86_64 Android" setup
 grok-cli --json setup --uname-s MINGW64_NT-10.0
 grok-cli --uname-s Linux
 grok-cli rc-test --rc-root "$tmpdir" --rc bashrc --case create
+grok-cli --uname-s Linux --uname-a "Linux localhost 0.0 x86_64 Android" --rc-root "$tmpdir" sync-to-remote
 grok-cli --debug menu
 ```
 
-The first three lines inject a host line. `grok-cli --uname-s Linux` has no verb, so it is empty argv. `rc-test` is the test-purpose verb on a throw-away folder. `--debug menu` turns on diagnostics.
+The first three lines inject a host line. `grok-cli --uname-s Linux` has no verb, so it is empty argv. `rc-test` is the test-purpose verb on a throw-away folder. The sync line is a Termux host-list fixture: `--uname-s`, `--uname-a`, and `--rc-root` together. `--debug menu` turns on diagnostics.
 
 ---
 
@@ -184,7 +185,8 @@ Detect: Termux — `util_uname -a` / `util_uname -o` contains Android, or `PREFI
 | 2026-11-17 | Active 1.2.0 | `util_uname`; `--uname-s` / `--uname-a` inject `uname -s` / `uname -a` |
 | 2026-11-18 | Active 1.2.1 | Those two switches are the well-known test-purpose switches; fenced sample; `--debug`, `HOME`, and `GROK_HOME` stay in their own classes |
 | 2026-11-18 | Active 1.2.2 | Sample of `rc-test` uses `--rc-root` and `--rc` |
+| 2026-11-27 | Active 1.2.3 | `--rc-root DIR` is a run-wide test-purpose switch. A Termux host-list test uses it with `--uname-s` and `--uname-a` |
 
-**Last Updated**: 2026-11-18  
+**Last Updated**: 2026-11-27 (1.2.3 — `--rc-root` is a run-wide test-purpose switch)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

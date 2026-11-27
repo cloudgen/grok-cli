@@ -46,7 +46,7 @@
 # Single-file ship unit under src/; local install to ~/.local/bin.
 #
 # APP NAME: hard-assign APP_NAME="grok-cli"
-# VERSION: hard-assign VERSION="1.8.52"
+# VERSION: hard-assign VERSION="1.8.54"
 #
 # =============================================================================
 set -u  # Treat unset variables as error (defensive)
@@ -62,7 +62,7 @@ APP_NAME="grok-cli"
 : "${SHORT_DESCRIPTION:=${APP_DESC}}"
 : "${DESCRIPTION:=POSIX /bin/sh CLI: install, uninstall, where-is-me, version, about, help, menu, version-check, self-update, self-uninstall, setup, update-grok, reinstall, run, check-session, backup, sync-auth, sync-auth-from-remote, sync-auth-to-remote, sync-to-remote, add-crontab, print-sudoers, print-sudoers-install-script, remove-project-sudoers, generate-sudoer-request, submit-sudoer-request, rc-test.}"
 # Product version SSOT (semver). Extractors use: grep '^VERSION="'
-VERSION="1.8.52"
+VERSION="1.8.54"
 : "${VERSION:=1.8.43}"
 APP_VERSION="${VERSION}"
 # Repository identity SSOT (git host owner/repo for project-repository alignment).
@@ -1192,6 +1192,9 @@ path_rc_test() {
         esac
         shift
     done
+    if [ -z "${_prt_root}" ] && [ -n "${GC_RC_ROOT:-}" ]; then
+        _prt_root="${GC_RC_ROOT}"
+    fi
     if [ -z "${_prt_root}" ]; then
         out_die "rc-test requires --rc-root a tmp/cache folder. Next: ${APP_NAME} rc-test --rc-root \"\$tmpdir\" --rc bashrc --case create"
     fi
@@ -5952,11 +5955,69 @@ gc_preferred_remote_save() {
 # - requirement-hosts-number-lists.md
 # - requirement-shell-cli-storage.md
 #
-# Last updated: 2026-11-24
+# Last updated: 2026-11-27
 # =============================================================================
+# gc_os_hosts_termux_prefix() - 0 when this run should read ${PREFIX}/etc/hosts
+#
+# Termux's writable hosts file is ${PREFIX}/etc/hosts. Android /etc/hosts is
+# loopback or a 0.0.0.0 block list, so it is not the numbered list.
+# --uname-a that contains Android (util_uname) selects this path. A menu
+# override of GROK_CLI_HOST_OVERRIDE=multiuser does not hide that switch.
+# No PREFIX, or a missing prefix file: caller uses the FHS hosts file.
+# Does not call uname unless PREFIX is set and the prefix file is readable.
+gc_os_hosts_termux_prefix() {
+    if [ -z "${PREFIX:-}" ] || [ ! -r "${PREFIX}/etc/hosts" ]; then
+        return 1
+    fi
+    if [ -n "${TERMUX_VERSION:-}" ]; then
+        return 0
+    fi
+    case "${GROK_CLI_HOST_OVERRIDE:-}" in
+        termux) return 0 ;;
+    esac
+    if gc_setup_host_is_android; then
+        return 0
+    fi
+    case "${GROK_CLI_HOST_OVERRIDE:-}" in
+        multiuser|gitbash|windows-cmd) return 1 ;;
+    esac
+    return 0
+}
+
+# gc_rc_hosts_termux() - 0 when --rc-root holds a Termux prefix hosts file.
+# --uname-a containing Android selects it. The suite's multiuser override
+# does not hide that switch. Live PREFIX is not consulted.
+gc_rc_hosts_termux() {
+    if [ -z "${GC_RC_ROOT:-}" ] || [ ! -r "${GC_RC_ROOT}/usr/etc/hosts" ]; then
+        return 1
+    fi
+    if [ -n "${TERMUX_VERSION:-}" ]; then
+        return 0
+    fi
+    case "${GROK_CLI_HOST_OVERRIDE:-}" in
+        termux) return 0 ;;
+    esac
+    if gc_setup_host_is_android; then
+        return 0
+    fi
+    return 1
+}
+
 gc_os_hosts_path() {
+    if [ -n "${GC_RC_ROOT:-}" ]; then
+        if gc_rc_hosts_termux; then
+            printf '%s' "${GC_RC_ROOT}/usr/etc/hosts"
+        else
+            printf '%s' "${GC_RC_ROOT}/etc/hosts"
+        fi
+        return 0
+    fi
     if [ -n "${GROK_CLI_HOSTS_FILE:-}" ]; then
         printf '%s' "${GROK_CLI_HOSTS_FILE}"
+        return 0
+    fi
+    if gc_os_hosts_termux_prefix; then
+        printf '%s' "${PREFIX}/etc/hosts"
         return 0
     fi
     _oh_win=0
@@ -6004,6 +6065,10 @@ gc_os_hosts_path() {
 }
 
 gc_sync_ssh_config_path() {
+    if [ -n "${GC_RC_ROOT:-}" ]; then
+        printf '%s' "${GC_RC_ROOT}/.ssh/config"
+        return 0
+    fi
     if [ -n "${GROK_CLI_SSH_CONFIG:-}" ]; then
         printf '%s' "${GROK_CLI_SSH_CONFIG}"
         return 0
@@ -6909,13 +6974,14 @@ gc_sync_to_auth_name_ok() {
 # =============================================================================
 #
 # GENERAL PURPOSE:
-# Confirm this login's ~/.grok exists and holds auth.json, then take a
-# number of remote hosts and, for each, a remote host and a remote user.
-# Upload every regular auth.* file onto that login's ~/.grok. ssh + scp
-# BatchMode, no sudo, remote mode 0600. A valid local session does NOT
-# skip this verb. --json and --quiet do not prompt. Tests inject
-# GROK_CLI_SSH and GROK_CLI_SCP. Operands: N HOST USER [HOST USER ...]
-# with N from 1 to 32. Does not write preferred-remote or /var/grok-cli.
+# Confirm this login's ~/.grok exists and holds auth.json. On a terminal,
+# show the numbered host list, then ask for one remote user. Do not ask
+# how many. Command operands stay N HOST USER [HOST USER ...] with N from
+# 1 to 32. Upload every regular auth.* file onto that login's ~/.grok.
+# ssh + scp BatchMode, no sudo, remote mode 0600. A valid local session
+# does NOT skip this verb. --json and --quiet do not prompt. Tests inject
+# GROK_CLI_SSH and GROK_CLI_SCP. Does not write preferred-remote or
+# /var/grok-cli.
 #
 # ALIGNMENT:
 # - requirement-grok-auth-backup.md
@@ -6923,7 +6989,7 @@ gc_sync_to_auth_name_ok() {
 # - requirement-shell-cli-default-interaction.md
 # - requirement-operator-readable-error.md
 #
-# Last updated: 2026-11-17
+# Last updated: 2026-11-27
 # =============================================================================
 gc_sync_to_remote() {
     : "${APP_NAME:=grok-cli}"
@@ -6950,28 +7016,19 @@ gc_sync_to_remote() {
     _nhosts=0
     if [ -z "${_raw_probe}" ]; then
         if [ "${TTY}" -eq 1 ] && [ "${JSON}" -ne 1 ] && [ "${QUIET:-0}" -ne 1 ]; then
-            prompt_ask "Number of remote hosts" ""
-            _count="${PROMPT_ASK_VALUE}"
-            if ! gc_sync_to_count_ok "${_count}"; then
-                out_die "Cannot sync-to-remote: number '${_count}' is not 1-32. Next: ${APP_NAME} sync-to-remote N HOST USER"
+            gc_sync_host_pick "sync-to-remote" "" "" "host"
+            _pair_host="${GC_SYNC_HOST_PICK}"
+            if ! gc_sync_to_host_ok "${_pair_host}"; then
+                out_die "Cannot sync-to-remote: remote host '${_pair_host}' is not an IPv4 or domain. Next: ${APP_NAME} sync-to-remote N HOST USER"
             fi
-            _i=1
-            while [ "${_i}" -le "${_count}" ]; do
-                gc_sync_host_pick "sync-to-remote" "Remote host ${_i}" "" "host"
-                _pair_host="${GC_SYNC_HOST_PICK}"
-                if ! gc_sync_to_host_ok "${_pair_host}"; then
-                    out_die "Cannot sync-to-remote: remote host '${_pair_host}' is not an IPv4 or domain. Next: ${APP_NAME} sync-to-remote N HOST USER"
-                fi
-                prompt_ask "Remote user ${_i}" ""
-                _pair_user="${PROMPT_ASK_VALUE}"
-                if ! gc_sync_to_user_ok "${_pair_user}"; then
-                    out_die "Cannot sync-to-remote: remote user '${_pair_user}' is not a login name. Next: ${APP_NAME} sync-to-remote N HOST USER"
-                fi
-                _targets="${_targets}${_pair_user}@${_pair_host}
+            prompt_ask "Remote user" ""
+            _pair_user="${PROMPT_ASK_VALUE}"
+            if ! gc_sync_to_user_ok "${_pair_user}"; then
+                out_die "Cannot sync-to-remote: remote user '${_pair_user}' is not a login name. Next: ${APP_NAME} sync-to-remote N HOST USER"
+            fi
+            _targets="${_targets}${_pair_user}@${_pair_host}
 "
-                _nhosts=$((_nhosts + 1))
-                _i=$((_i + 1))
-            done
+            _nhosts=1
         else
             out_die "Cannot sync-to-remote: missing number, remote host, and remote user. Next: ${APP_NAME} sync-to-remote N HOST USER"
         fi
@@ -9437,7 +9494,7 @@ app_menu_text() {
                 ru) _mt_out="Спросить удалённые узлы и пользователей, затем скопировать ~/.grok/auth.* в каждый ~/.grok" ;;
                 nl) _mt_out="Vraag externe hosts en gebruikers, en kopieer ~/.grok/auth.* naar elke ~/.grok" ;;
                 el) _mt_out="Ρώτησε απομακρυσμένους υπολογιστές και χρήστες, και αντέγραψε το ~/.grok/auth.* σε κάθε ~/.grok" ;;
-                *) _mt_out="Numbered host list, or type a host, then copy ~/.grok/auth.* onto each ~/.grok" ;;
+                *) _mt_out="Numbered host list, or type a host, then the login name, then copy ~/.grok/auth.* onto that ~/.grok" ;;
             esac
             ;;
         long_cron)
@@ -10173,18 +10230,18 @@ app_menu_text() {
             ;;
         help_sync_list)
             case "${_mt_lang}" in
-                zh-Hant) _mt_out="詢問遠端主機數量與使用者，再上傳 ~/.grok/auth.*" ;;
-                zh-Hans) _mt_out="询问远程主机数量与用户，再上传 ~/.grok/auth.*" ;;
-                es) _mt_out="Preguntar cuántos hosts y usuarios, y subir ~/.grok/auth.*" ;;
-                fr) _mt_out="Demander le nombre d'hôtes et les utilisateurs, puis envoyer ~/.grok/auth.*" ;;
-                de) _mt_out="Anzahl, Hosts und Benutzer fragen, dann ~/.grok/auth.* hochladen" ;;
-                ja) _mt_out="遠隔ホストの数とユーザーを尋ね、~/.grok/auth.* を送る" ;;
-                ko) _mt_out="원격 호스트 수와 사용자를 묻고 ~/.grok/auth.* 를 올림" ;;
-                ar) _mt_out="اسأل عن عدد المضيفين والمستخدمين، ثم ارفع ~/.grok/auth.*" ;;
-                pt) _mt_out="Perguntar a quantidade, anfitriões e usuários, e enviar ~/.grok/auth.*" ;;
-                ru) _mt_out="Спросить число узлов и пользователей, затем отправить ~/.grok/auth.*" ;;
-                nl) _mt_out="Vraag het aantal hosts en gebruikers, en upload ~/.grok/auth.*" ;;
-                el) _mt_out="Ρώτησε πόσοι υπολογιστές και χρήστες, και ανέβασε το ~/.grok/auth.*" ;;
+                zh-Hant) _mt_out="編號主機清單，或自行輸入主機，再上傳 ~/.grok/auth.*" ;;
+                zh-Hans) _mt_out="编号主机列表，或自行输入主机，再上传 ~/.grok/auth.*" ;;
+                es) _mt_out="Lista numerada de hosts, o escribe uno, y sube ~/.grok/auth.*" ;;
+                fr) _mt_out="Liste numérotée d'hôtes, ou saisissez-en un, puis envoyez ~/.grok/auth.*" ;;
+                de) _mt_out="Nummerierte Hostliste, oder einen Host tippen, dann ~/.grok/auth.* hochladen" ;;
+                ja) _mt_out="番号付きホスト一覧、またはホストを入力し、~/.grok/auth.* を送る" ;;
+                ko) _mt_out="번호가 붙은 호스트 목록, 또는 호스트를 입력하고 ~/.grok/auth.* 를 올림" ;;
+                ar) _mt_out="قائمة مرقمة بالمضيفين، أو اكتب مضيفاً، ثم ارفع ~/.grok/auth.*" ;;
+                pt) _mt_out="Lista numerada de anfitriões, ou digite um, e envie ~/.grok/auth.*" ;;
+                ru) _mt_out="Нумерованный список узлов, или введите узел, затем отправьте ~/.grok/auth.*" ;;
+                nl) _mt_out="Genummerde hostlijst, of typ een host, en upload ~/.grok/auth.*" ;;
+                el) _mt_out="Αριθμημένη λίστα υπολογιστών, ή γράψε έναν, και ανέβασε το ~/.grok/auth.*" ;;
                 *) _mt_out="Numbered host list, or type a host, then upload ~/.grok/auth.*" ;;
             esac
             ;;
@@ -11140,6 +11197,7 @@ app_help_i18n() {
     out_plain "  rc-test              $(app_menu_text help_rc)"
     out_plain "  --uname-s WORD       host -s overlay for this run (test fixture)"
     out_plain "  --uname-a WORD       host -a overlay for this run (test fixture)"
+    out_plain "  --rc-root DIR        Fixture root for this run (etc/hosts, usr/etc/hosts, .ssh/config)"
     out_empty_line
     out_info "$(app_menu_text help_h_domain)"
     out_plain "  setup                $(app_menu_text help_setup)"
@@ -11661,7 +11719,7 @@ gc_menu_row_explain() {
         sync-auth) printf '%s' "Copy ${GROK_CLI_ROOT}/auth.* into ~/.grok" ;;
         sync-auth-from-remote) printf '%s' "Numbered host list, or type a host, then copy that host's auth.* into ~/.grok" ;;
         sync-auth-to-remote) printf '%s' "Numbered host list, or type a host, then copy ~/.grok/auth.* onto that host" ;;
-        sync-to-remote) printf '%s' "Numbered host list, or type a host, then copy ~/.grok/auth.* onto each ~/.grok" ;;
+        sync-to-remote) printf '%s' "Numbered host list, or type a host, then the login name, then copy ~/.grok/auth.* onto that ~/.grok" ;;
         add-crontab) printf '%s' "Add backup and sync-auth jobs to this login's crontab" ;;
         sudoers) printf '%s' "Grant and drafts" ;;
         self-management) printf '%s' "Check, update, or remove grok-cli" ;;
@@ -12261,7 +12319,7 @@ app_help() {
     if [ "${JSON}" -eq 1 ]; then
         out_json "success" "Help text available in human-readable mode. Run without --json." \
             "command" "help" \
-            "note" "Use --json with version, about, install, uninstall, where-is-me, check-session, backup, sync-auth, sync-auth-from-remote, sync-auth-to-remote, sync-to-remote, add-crontab. Empty argv and menu/main off-TTY use this help. Test-purpose overlays: --uname-s and --uname-a."
+            "note" "Use --json with version, about, install, uninstall, where-is-me, check-session, backup, sync-auth, sync-auth-from-remote, sync-auth-to-remote, sync-to-remote, add-crontab. Empty argv and menu/main off-TTY use this help. Test-purpose overlays: --uname-s, --uname-a, and --rc-root."
         return 0
     fi
     if [ "${QUIET}" -eq 1 ]; then
@@ -12301,6 +12359,7 @@ app_help() {
     out_plain "                       (does not write this login's real ~/.bashrc)"
     out_plain "  --uname-s WORD       Overlay the -s host line for this run (test fixture)"
     out_plain "  --uname-a WORD       Overlay the -a host line for this run (test fixture)"
+    out_plain "  --rc-root DIR        Fixture root (etc/hosts, usr/etc/hosts, .ssh/config); not this login's files"
     out_empty_line
     out_info "Domain (Type 0 session/sync + Type 1 auth deposit):"
     out_plain "  setup                Install grok from x.ai (channel + artifact; TTY offers reinstall if grok already runs)"
@@ -12328,10 +12387,10 @@ app_help() {
     out_plain "                       ssh + scp BatchMode; no sudo; remote auth.json 0600;"
     out_plain "                       still runs when grok is already logged in)"
     out_plain "  sync-to-remote N HOST USER ..."
-    out_plain "                       Ask how many remote hosts, then each remote host and"
-    out_plain "                       remote user. Check that ~/.grok exists, then copy"
-    out_plain "                       ~/.grok/auth.* onto each login's ~/.grok"
-    out_plain "                       (N is 1-32; HOST is IPv4 or domain; USER is the login;"
+    out_plain "                       Numbered host list, then the login name. Check that"
+    out_plain "                       ~/.grok exists, then copy ~/.grok/auth.* onto that"
+    out_plain "                       login's ~/.grok"
+    out_plain "                       (command line: N is 1-32, then HOST USER pairs;"
     out_plain "                       TTY host question is a numbered list from the OS hosts file,"
     out_plain "                       ~/.ssh/config, and sync history; type a host or choose 0;"
     out_plain "                       ssh + scp BatchMode; no sudo; each remote auth.* is 0600;"
@@ -12499,22 +12558,30 @@ app_main() {
         if [ -n "${_uu_expect}" ]; then
             case "${_uu_a}" in
                 ""|-*)
+                    if [ "${_uu_expect}" = "--rc-root" ]; then
+                        out_die "--rc-root needs one tmp folder that does not start with -. Next: pass that folder as the next field."
+                    fi
                     out_die "${_uu_expect} needs one host line that does not start with -. Next: pass that line as the next field."
                     ;;
             esac
             if [ "${_uu_expect}" = "--uname-s" ]; then
                 GC_UNAME_S="${_uu_a}"
-            else
+            elif [ "${_uu_expect}" = "--uname-a" ]; then
                 GC_UNAME_A="${_uu_a}"
+            else
+                GC_RC_ROOT="${_uu_a}"
             fi
             _uu_expect=""
             continue
         fi
         case "${_uu_a}" in
-            --uname-s|--uname-a) _uu_expect="${_uu_a}" ;;
+            --uname-s|--uname-a|--rc-root) _uu_expect="${_uu_a}" ;;
         esac
     done
     if [ -n "${_uu_expect}" ]; then
+        if [ "${_uu_expect}" = "--rc-root" ]; then
+            out_die "--rc-root needs one tmp folder that does not start with -. Next: pass that folder as the next field."
+        fi
         out_die "${_uu_expect} needs one host line that does not start with -. Next: pass that line as the next field."
     fi
     unset _uu_a _uu_expect
@@ -12552,6 +12619,18 @@ app_main() {
                 else
                     GC_UNAME_A="$2"
                 fi
+                shift
+                ;;
+            --rc-root)
+                if [ $# -lt 2 ]; then
+                    out_die "--rc-root needs one tmp folder that does not start with -. Next: pass that folder as the next field."
+                fi
+                case "$2" in
+                    ""|-*)
+                        out_die "--rc-root needs one tmp folder that does not start with -. Next: pass that folder as the next field."
+                        ;;
+                esac
+                GC_RC_ROOT="$2"
                 shift
                 ;;
             --force)    FORCE=1; FORCE_REINSTALL=1 ;;

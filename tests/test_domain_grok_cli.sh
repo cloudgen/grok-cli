@@ -1178,13 +1178,12 @@ FAKESCP
             GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
             GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
             GROK_CLI_SSH_LOG="${_ssh_log}" \
-            PTY_IN="1
-192.0.2.10
+            PTY_IN="192.0.2.10
 carol
 " ci_pty_capture "${SCRIPT}" sync-to-remote)
-        assert_contains "TP-GROK-CLI-51e asks number" "${_pty}" "Number of remote hosts"
-        assert_contains "TP-GROK-CLI-51e asks host" "${_pty}" "Remote host 1"
-        assert_contains "TP-GROK-CLI-51e asks user" "${_pty}" "Remote user 1"
+        assert_not_contains "TP-GROK-CLI-51e does not ask how many" "${_pty}" "Number of remote hosts"
+        assert_contains "TP-GROK-CLI-51e asks host" "${_pty}" "Choose a number, or type a host:"
+        assert_contains "TP-GROK-CLI-51e asks user" "${_pty}" "Remote user:"
         assert_contains "TP-GROK-CLI-51e pty complete" "${_pty}" "sync-to-remote complete"
         assert_contains "TP-GROK-CLI-51e pty scp" "$(cat "${_scp_log}")" \
             "carol@192.0.2.10:.grok/auth.json"
@@ -1230,8 +1229,7 @@ SSHCFG
             GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
             GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
             GROK_CLI_SSH_LOG="${_ssh_log}" \
-            PTY_IN="1
-6
+            PTY_IN="6
 carol
 " ci_pty_capture "${SCRIPT}" sync-to-remote)
         assert_contains "TP-GROK-CLI-52 lists hosts-file address" "${_pty}" "1. 192.0.2.10"
@@ -1260,8 +1258,7 @@ carol
             GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
             GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
             GROK_CLI_SSH_LOG="${_ssh_log}" \
-            PTY_IN="1
-0
+            PTY_IN="0
 outside.example
 dave
 " ci_pty_capture "${SCRIPT}" sync-to-remote)
@@ -1293,7 +1290,6 @@ dave
             GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
             GROK_CLI_SSH_LOG="${_ssh_log}" \
             PTY_TIMEOUT=6 PTY_IN="1
-1
 carol
 " ci_pty_capture "${SCRIPT}" sync-to-remote)
         assert_contains "TP-GROK-CLI-52 block list still shows address" "${_pty}" \
@@ -1308,6 +1304,50 @@ carol
             "localhost"
         assert_contains "TP-GROK-CLI-52 block list number pick scp" "$(cat "${_scp_log}")" \
             "carol@192.0.2.10:.grok/auth.json"
+
+        # Termux mimic via the well-known switches. --rc-root is the tmp
+        # fixture. --uname-s Linux and --uname-a ... Android select Termux.
+        # The suite still exports GROK_CLI_HOSTS_FILE and
+        # GROK_CLI_HOST_OVERRIDE=multiuser. --rc-root wins, and --uname-a
+        # is not hidden by that override. Prefix hosts are loopback only.
+        # The computers are Host lines in ${rc-root}/.ssh/config.
+        _rc="${CI_HOME}/rc-root-termux"
+        mkdir -p "${_rc}/usr/etc" "${_rc}/etc" "${_rc}/.ssh"
+        printf '%s\n' '127.0.0.1 localhost' > "${_rc}/usr/etc/hosts"
+        printf '%s\n' '0.0.0.0 blocked.example' > "${_rc}/etc/hosts"
+        cat > "${_rc}/.ssh/config" <<'EOF'
+Host desk
+    HostName desk.example.com
+    User carol
+Host *
+    HostName star.example.com
+EOF
+        : > "${_sync_hosts}"
+        rm -f "${CI_HOME}/.local/grok-cli/preferred-remote"
+        _host_m=$(uname -m 2>/dev/null || echo x86_64)
+        _android_a="Linux localhost 0.0 ${_host_m} Android"
+        : > "${_scp_log}"
+        _pty=$(HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-list" \
+            GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
+            GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
+            GROK_CLI_SSH_LOG="${_ssh_log}" \
+            PTY_TIMEOUT=6 PTY_IN="2
+carol
+" ci_pty_capture "${SCRIPT}" --uname-s Linux --uname-a "${_android_a}" --rc-root "${_rc}" sync-to-remote)
+        assert_contains "TP-GROK-CLI-52 Termux lists ssh Host" "${_pty}" \
+            "1. desk"
+        assert_contains "TP-GROK-CLI-52 Termux lists ssh HostName" "${_pty}" \
+            "2. desk.example.com"
+        assert_contains "TP-GROK-CLI-52 Termux offers outside entry" "${_pty}" \
+            "0. Enter a host"
+        assert_not_contains "TP-GROK-CLI-52 Termux skips prefix localhost" "${_pty}" \
+            "localhost"
+        assert_not_contains "TP-GROK-CLI-52 Termux skips block list" "${_pty}" \
+            "blocked.example"
+        assert_not_contains "TP-GROK-CLI-52 Termux skips Host star" "${_pty}" \
+            "star.example.com"
+        assert_contains "TP-GROK-CLI-52 Termux number pick scp" "$(cat "${_scp_log}")" \
+            "carol@desk.example.com:.grok/auth.json"
     else
         t_skip "TP-GROK-CLI-52 TTY host list (no python3 for PTY)"
     fi

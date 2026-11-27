@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.8.54] - 2026-11-27
+
+### Removed
+
+- **The “how many remote hosts?” question.** Menu 17 opens the numbered host list, then asks for the login name. It does not ask for a count first. Passing `N HOST USER` on the command line is unchanged. Law: `requirement-grok-auth-backup` **1.13.0**.
+
+### Changed
+
+- **Hosts list figure.** `images/grok-sync-hosts.png` is a capture of `sync-to-remote`. Termux reads `$PREFIX/etc/hosts`. The terminal does not ask how many hosts. Choosing a row asks for the login name. A `0.0.0.0` block list is still not a row.
+
+## [1.8.53] - 2026-11-27
+
+### Fixed
+
+- **Termux hosts number list.** On Termux the numbered list reads `${PREFIX}/etc/hosts` when that file is readable. Android `/etc/hosts` is loopback or a `0.0.0.0` block list, so it was an empty list. `--uname-a` containing `Android` selects the prefix file. `GROK_CLI_HOST_OVERRIDE=multiuser` does not hide that switch. A Termux host-list test uses `--rc-root` (tmp `etc/hosts`, `usr/etc/hosts`, and `.ssh/config`) together with `--uname-s Linux` and `--uname-a`. `Host` lines in that config are rows. Law: `requirement-hosts-number-lists` **1.0.3**. Suite **TP-GROK-CLI-52**.
+
 ## [1.8.52] - 2026-11-27
 
 ### Fixed

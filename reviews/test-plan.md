@@ -3,9 +3,9 @@
 Maps **TP-*** coverage to `tests/`.  
 **Suite entry:** `./tests/run.sh`  
 **Ship unit:** `src/grok-cli`  
-**Product VERSION:** 1.8.52  
+**Product VERSION:** 1.8.54  
 **Last plan update:** 2026-11-27  
-**Last suite run:** full `sh tests/run.sh` on 2026-11-27, PASS=1243 FAIL=0 SKIP=0. **TP-GROK-CLI-52** covers the hosts number list, including a 4,000-line `0.0.0.0` block list inside the PTY bound. **TP-UNAME-01**..**04** and **TP-ARS-01** are have.
+**Last suite run:** full `sh tests/run.sh` on 2026-11-27 at 1.8.54 was PASS=1251 FAIL=0 SKIP=0. At 1.8.52 the same command was PASS=1243 FAIL=0 SKIP=0. At 1.8.53, `sh tests/run.sh sync` alone still fails the pre-existing **TP-GROK-CLI-42** `_store` miss when the sudoers group does not run first. **1.8.54** removes the TTY “how many hosts?” question. **TP-UNAME-01**..**04** and **TP-ARS-01** are have.
 
 Status: **have** = automated today · **todo** = needed · **optional** · **n/a** · **skip** (environment)
 
@@ -222,7 +222,7 @@ Status: **have** = automated today · **todo** = needed · **optional** · **n/a
 | TP-GROK-CLI-49 | Reaper `setsid` / ignore TSTP / wait reaper first; `self-update` calls wrapper heal | test_domain_grok_cli | grok-auth-backup · termux-coding · self-management | **have** |
 | TP-GROK-CLI-50 | `sync-auth-to-remote` pushes local `auth.json` to remote `~/.grok` via fake ssh+scp (0600 chmod); missing local auth and bad SPEC fail closed; a valid session still pushes; JSON has no token | test_domain_grok_cli | grok-auth-backup · shell-cli-interface · operator-readable-error | **have** |
 | TP-GROK-CLI-51 | `sync-to-remote` asks for N then HOST USER pairs (or takes them as operands); checks `~/.grok` and `auth.json` before any prompt; fake ssh+scp; chmod 0600; a valid session still pushes; `--json` does not prompt and emits type `sync-to-remote`; preferred-remote is unchanged; no token on stdout | test_domain_grok_cli | grok-auth-backup · shell-cli-interface · shell-cli-default-interaction · domain-grok-cli | **have** |
-| TP-GROK-CLI-52 | TTY `sync-to-remote` lists unique hosts from a hosts fixture, `~/.ssh/config`, `sync-hosts`, and the preferred-remote host; a 4000-line `0.0.0.0` block list contributes no rows and still shows the real host inside the PTY bound; row 0 and a typed host outside the list are used and stored once; argv sync stores the host in `sync-hosts` mode 0600 and a second run does not add a line | test_domain_grok_cli | hosts-number-lists · grok-auth-backup · shell-cli-storage · domain-grok-cli | **have** |
+| TP-GROK-CLI-52 | TTY `sync-to-remote` lists unique hosts from a hosts fixture, `~/.ssh/config`, `sync-hosts`, and the preferred-remote host; a 4000-line `0.0.0.0` block list contributes no rows and still shows the real host inside the PTY bound; `--rc-root` with `--uname-s Linux` and `--uname-a` containing Android lists `Host` and `HostName` from that tmp `.ssh/config`; row 0 and a typed host outside the list are used and stored once; argv sync stores the host in `sync-hosts` mode 0600 and a second run does not add a line | test_domain_grok_cli | hosts-number-lists · grok-auth-backup · shell-cli-storage · domain-grok-cli | **have** |
 | TP-VCLI-32 | `self-update` already-at-remote heals a stale Android wrapper (no vendor re-download) | test_grok_setup | grok-setup · self-management | **have** |
 | TP-VCLI-33 | `update-grok` is routed; help lists it distinct from grok-cli `self-update` | test_grok_setup | requirement-grok-setup · requirement-shell-cli-interface · INC-20260910-002 | **have** |
 | TP-VCLI-34 | `update-grok` with no grok fail-closes; Next `setup` | test_grok_setup | requirement-grok-setup · requirement-operator-readable-error | **have** |

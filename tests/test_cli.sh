@@ -684,8 +684,10 @@ AUTH
 17
 " ci_pty_capture "${SCRIPT}" menu)
         assert_contains "TP-CLI-20 logged-in pick 17 runs sync-to-remote" "$_out" \
-            "Cannot sync-to-remote"
-        assert_contains "TP-CLI-20 logged-in pick 17 asks the number" "$_out" \
+            "0. Enter a host"
+        assert_contains "TP-CLI-20 logged-in pick 17 shows the host list" "$_out" \
+            "Choose a number, or type a host:"
+        assert_not_contains "TP-CLI-20 logged-in pick 17 does not ask how many" "$_out" \
             "Number of remote hosts"
         assert_not_contains "TP-CLI-20 logged-in pick 17 is a menu choice" "$_out" \
             "Not a menu choice"

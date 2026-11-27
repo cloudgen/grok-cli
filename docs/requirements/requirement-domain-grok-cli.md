@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-domain-grok-cli.md  
-**Status**: Active (Version 1.12.0)  
+**Status**: Active (Version 1.12.1)  
 **Area**: domain  
 **Key**: `requirement-domain-grok-cli`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -41,7 +41,7 @@ This file lists the grok-cli commands a login types after install: place the xAI
 | Pull shared auth | A normal login copies from `/var/grok-cli` into `~/.grok` with no sudo | `grok-cli sync-auth` |
 | Pull from another host | `scp` that host’s store into `~/.grok` | `grok-cli sync-auth-from-remote user@192.0.2.10` |
 | Push to another host | `ssh` + `scp` this login’s `~/.grok/auth.*` onto that login’s `~/.grok`. Typed command. Not a numbered row. Still runs when grok is logged in | `grok-cli sync-auth-to-remote user@192.0.2.10` |
-| Push to several hosts | Ask how many, then each remote host and remote user. On a terminal the host question is a numbered list. Check `~/.grok`. Copy `auth.*` onto each `~/.grok`. Auth **17**. `--json` does not prompt | `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
+| Push to one host from the menu | On a terminal, show the numbered host list, then ask the remote user. Do not ask how many. Check `~/.grok`. Copy `auth.*` onto that `~/.grok`. Auth **17**. `--json` does not prompt. Command operands stay `N HOST USER` | `grok-cli sync-to-remote` |
 | Install the timers | This login’s crontab gets backup every 30 minutes and sync-auth at minute 45 | `grok-cli add-crontab` |
 
 ---
@@ -145,7 +145,7 @@ sudoer-{{YYYYMMDD}}-grok-cli-{{username}}-{{action}}-{{n}}.json
 | `sync-auth` | Copy `/var/grok-cli/auth.*` into `~/.grok` with no sudo |
 | `sync-auth-from-remote` | Copy a remote host's `/var/grok-cli/auth.*` into `~/.grok`; TTY shows a numbered host list and still accepts a typed host |
 | `sync-auth-to-remote` | Copy this login's `~/.grok/auth.*` onto a remote login's `~/.grok`; TTY shows the same host list |
-| `sync-to-remote` | Ask how many remote hosts and users, then upload `~/.grok/auth.*`; TTY host question is the numbered list |
+| `sync-to-remote` | TTY shows the numbered host list, then asks the remote user. It does not ask how many. Upload `~/.grok/auth.*` |
 | `add-crontab` | Add backup and sync-auth jobs to this login's crontab |
 | `print-sudoers` | Emit project-sudoers-file (draft) for admin install |
 | `print-sudoers-install-script` | Write admin script for sudo install/uninstall/replace |
@@ -315,6 +315,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | 2026-10-12 | Active (1.10.4) | This-login-only start list follows default-interaction **2.27.0** (**1** grok-auth, **2** run, **6** self-management, **7** language, **9** Exit) |
 | 2026-11-17 | Active (1.11.0) | `sync-to-remote` is auth **17**; this-login-only start list follows default-interaction **2.28.0** |
 | 2026-11-24 | Active (1.12.0) | TTY host question for the three sync verbs follows `requirement-hosts-number-lists` |
+| 2026-11-27 | Active (1.12.1) | TTY `sync-to-remote` shows the host list, then asks the remote user. It does not ask how many. Command operands stay `N HOST USER` |
 
 ---
 
@@ -341,6 +342,6 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 **Matrix:** `reviews/requirement-test-matrix.md`  
 **Map:** `reviews/test-plan.md`.
 
-**Last Updated**: 2026-11-24 (1.12.0 — TTY host question follows `requirement-hosts-number-lists`. 1.11.0 made `sync-to-remote` auth **17**.)  
+**Last Updated**: 2026-11-27 (1.12.1 — TTY `sync-to-remote` does not ask how many. 1.12.0 pointed the host question at `requirement-hosts-number-lists`.)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).
