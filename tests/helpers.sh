@@ -82,6 +82,26 @@ _trunc() {
     printf '%s' "$1" | tr '\n' ' ' | cut -c1-160
 }
 
+# Print a reason when sudoers cases must not run. Empty output means they may run.
+# Call this before ci_isolated_env. That helper clears TERMUX_VERSION.
+# Termux can have a sudo binary and still have no sudoers file.
+# A fresh Alpine has no sudo command until the package is installed.
+ci_sudoers_skip_reason() {
+    if [ -n "${TERMUX_VERSION:-}" ]; then
+        printf '%s\n' "this phone is Termux"
+        return 0
+    fi
+    if ! command -v sudo >/dev/null 2>&1; then
+        printf '%s\n' "the sudo command is not installed"
+        return 0
+    fi
+    if [ ! -f /etc/sudoers ] && [ ! -d /etc/sudoers.d ]; then
+        printf '%s\n' "sudo is installed but no sudoers file is"
+        return 0
+    fi
+    return 1
+}
+
 # Isolated HOME + USER_BIN + GLOBAL_BIN for install tests.
 # GLOBAL_BIN is redirected so a host /usr/local/bin install cannot pollute
 # uninstall target selection or trust-tier detection (TP-LC / print-sudoers).
@@ -125,6 +145,12 @@ ci_isolated_env() {
     # env do not steal TP-CLI-07/13/17. Termux cases set TERMUX_VERSION.
     unset TERMUX_VERSION 2>/dev/null || true
     export GROK_CLI_HOST_OVERRIDE=multiuser
+    # Do not parse this computer's hosts file. On Termux that file is often
+    # a block list large enough that the host question misses the PTY bound.
+    # Cases that need rows set GROK_CLI_HOSTS_FILE on the command.
+    CI_HOSTS_FILE="${CI_HOME}/hosts-isolated"
+    : > "${CI_HOSTS_FILE}"
+    export GROK_CLI_HOSTS_FILE="${CI_HOSTS_FILE}"
     unset BASHRC 2>/dev/null || true
     unset ZSHENV 2>/dev/null || true
     unset ZSHRC 2>/dev/null || true
@@ -254,6 +280,7 @@ ci_cleanup_env() {
     unset GLOBAL_BIN 2>/dev/null || true
     unset GROK_BIN 2>/dev/null || true
     unset GROK_CLI_HOST_OVERRIDE 2>/dev/null || true
+    unset GROK_CLI_HOSTS_FILE 2>/dev/null || true
     if [ -n "${CI_PATH_ORIG:-}" ]; then
         export PATH="${CI_PATH_ORIG}"
     fi

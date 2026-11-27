@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.8.52] - 2026-11-27
+
+### Fixed
+
+- **Hosts number list on a large hosts file.** A line whose address is loopback, or is not an IPv4 address, contributes no rows. A Termux block list of `0.0.0.0 name` (thousands of lines) is not the numbered list and does not stall the prompt. Names on a real IPv4 line are still listed, and that part of the list stops at 64 rows. `~/.ssh/config` and sync history are unchanged. The suite points `GROK_CLI_HOSTS_FILE` at a fixture and does not read the computer’s live hosts file. Law: `requirement-hosts-number-lists` **1.0.1**. Suite **TP-GROK-CLI-52**.
+
+### Added
+
+- **Hosts list figure.** The README figure `images/grok-sync-hosts.png` shows that numbered list. Loopback and a `0.0.0.0` block list are not computers. A real IPv4 line lists the address and its names, then `~/.ssh/config` and sync history. Row **0** still types a host.
+
+## [1.8.51] - 2026-11-24
+
+### Added
+
+- **Hosts number list.** On a terminal, `sync-auth-from-remote`, `sync-auth-to-remote`, and `sync-to-remote` show one numbered list: this computer’s hosts file (`/etc/hosts`, or the Windows hosts file on Git Bash, MSYS, Cygwin, and Windows), then `~/.ssh/config` (`Host` and `HostName`; no `Include`, no `Host *`), then hosts already used. The same host is listed once. Row **0** is “Enter a host”. Any other text that is an IPv4 address or a domain name is accepted even when it is not on the list. A stored preferred remote stays the default at the end of `Choose a number, or type a host`. `--json` and `--quiet` do not prompt. Law: `requirement-hosts-number-lists` **1.0.0**.
+
+### Changed
+
+- **Sync host memory.** After a successful sync, the host is stored once in `~/.local/grok-cli/sync-hosts` (mode `0600`). A repeat does not add a second line. `sync-auth-from-remote` and `sync-auth-to-remote` still save `preferred-remote`. `sync-to-remote` still does not write that leaf. Law: `requirement-hosts-number-lists` **1.0.0** · `requirement-grok-auth-backup` **1.12.0** · `requirement-shell-cli-storage` **1.4.2** · `requirement-domain-grok-cli` **1.12.0**. Suite **TP-GROK-CLI-52** · **TP-GROK-CLI-34** · **TP-GROK-CLI-41**.
+
 ## [1.8.50] - 2026-11-18
 
 ### Added

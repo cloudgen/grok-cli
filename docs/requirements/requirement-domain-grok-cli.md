@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-domain-grok-cli.md  
-**Status**: Active (Version 1.11.0)  
+**Status**: Active (Version 1.12.0)  
 **Area**: domain  
 **Key**: `requirement-domain-grok-cli`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -41,7 +41,7 @@ This file lists the grok-cli commands a login types after install: place the xAI
 | Pull shared auth | A normal login copies from `/var/grok-cli` into `~/.grok` with no sudo | `grok-cli sync-auth` |
 | Pull from another host | `scp` that host’s store into `~/.grok` | `grok-cli sync-auth-from-remote user@192.0.2.10` |
 | Push to another host | `ssh` + `scp` this login’s `~/.grok/auth.*` onto that login’s `~/.grok`. Typed command. Not a numbered row. Still runs when grok is logged in | `grok-cli sync-auth-to-remote user@192.0.2.10` |
-| Push to several hosts | Ask how many, then each remote host and remote user. Check `~/.grok`. Copy `auth.*` onto each `~/.grok`. Auth **17**. `--json` does not prompt | `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
+| Push to several hosts | Ask how many, then each remote host and remote user. On a terminal the host question is a numbered list. Check `~/.grok`. Copy `auth.*` onto each `~/.grok`. Auth **17**. `--json` does not prompt | `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
 | Install the timers | This login’s crontab gets backup every 30 minutes and sync-auth at minute 45 | `grok-cli add-crontab` |
 
 ---
@@ -59,9 +59,9 @@ This file lists the grok-cli commands a login types after install: place the xAI
 | `check-session` | none | `gc_*` | Confirm grok is logged in (`grok -p hello` first; if `proot` on PATH use the reaper, else simple `-p`) | **`requirement-grok-auth-backup`** (procedure) · **`requirement-shell-termux-coding`** (PRoot writing) |
 | `backup` | none | `gc_*` | Check session, then elevated deposit of `auth.*` into `/var/grok-cli` | **`requirement-grok-auth-backup`** |
 | `sync-auth` | none | `gc_*` | Copy `/var/grok-cli/auth.*` into `~/.grok` **without sudo**; skip when already logged in | **`requirement-grok-auth-backup`** |
-| `sync-auth-from-remote` | SPEC (`user@IPv4`, IPv4, domain, `user@domain`) | `gc_*` | `scp` remote `/var/grok-cli/auth.*` into `~/.grok` **without sudo**; skip when already logged in | **`requirement-grok-auth-backup`** |
-| `sync-auth-to-remote` | SPEC (same four forms) | `gc_*` | `ssh` + `scp` this login’s `~/.grok/auth.*` onto the remote login’s `~/.grok` **without sudo**; still runs when already logged in; not a numbered row | **`requirement-grok-auth-backup`** · **`requirement-shell-cli-default-interaction`** |
-| `sync-to-remote` | `N HOST USER` repeated (N is 1–32) | `gc_*` | Ask on a TTY; `--json` does not prompt; copy `~/.grok/auth.*` onto each remote `~/.grok` **without sudo**; still runs when already logged in; auth **17**; does not write `preferred-remote` | **`requirement-grok-auth-backup`** · **`requirement-shell-cli-default-interaction`** |
+| `sync-auth-from-remote` | SPEC (`user@IPv4`, IPv4, domain, `user@domain`) | `gc_*` | `scp` remote `/var/grok-cli/auth.*` into `~/.grok` **without sudo**; skip when already logged in; TTY host question is the hosts number list | **`requirement-grok-auth-backup`** · **`requirement-hosts-number-lists`** |
+| `sync-auth-to-remote` | SPEC (same four forms) | `gc_*` | `ssh` + `scp` this login’s `~/.grok/auth.*` onto the remote login’s `~/.grok` **without sudo**; still runs when already logged in; not a numbered row; TTY host question is the hosts number list | **`requirement-grok-auth-backup`** · **`requirement-shell-cli-default-interaction`** · **`requirement-hosts-number-lists`** |
+| `sync-to-remote` | `N HOST USER` repeated (N is 1–32) | `gc_*` | Ask on a TTY; host question is the hosts number list; `--json` does not prompt; copy `~/.grok/auth.*` onto each remote `~/.grok` **without sudo**; still runs when already logged in; auth **17**; does not write `preferred-remote` | **`requirement-grok-auth-backup`** · **`requirement-shell-cli-default-interaction`** · **`requirement-hosts-number-lists`** |
 | `add-crontab` | none | `gc_*` | Install this login’s crontab jobs (backup every 30 min; sync-auth at :45) after **this** login’s backup grant exists | **`requirement-grok-crontab`** |
 | `print-sudoers` | optional output path; `--allow-test-local` when test_local | `gc_*` | Emit **project-sudoers-file** (draft; no `/etc` write) | **`requirement-three-layer-privilege-model`** |
 | `print-sudoers-install-script` | optional script path; same trust gate | `gc_*` | Admin handoff script under `/dev/shm` or temp | **`requirement-three-layer-privilege-model`** |
@@ -84,9 +84,9 @@ This file lists the grok-cli commands a login types after install: place the xAI
 | PRoot-aware one-shot | Same gate: `command -v proot` → reaper; else simple `grok -p hello`. Hang chain is leftover `runsvdir` from `bash -lc` → `start-services.sh` | `requirement-shell-termux-coding` (writing) · `requirement-grok-auth-backup` (procedure) |
 | Auth deposit | Expose `backup` | `requirement-grok-auth-backup` |
 | Unprivileged sync | Expose `sync-auth` | `requirement-grok-auth-backup` |
-| Remote unprivileged sync | Expose `sync-auth-from-remote` | `requirement-grok-auth-backup` |
-| Remote unprivileged push | Expose `sync-auth-to-remote` | `requirement-grok-auth-backup` |
-| Remote list push | Expose `sync-to-remote` (auth **17**) | `requirement-grok-auth-backup` |
+| Remote unprivileged sync | Expose `sync-auth-from-remote` | `requirement-grok-auth-backup` · `requirement-hosts-number-lists` |
+| Remote unprivileged push | Expose `sync-auth-to-remote` | `requirement-grok-auth-backup` · `requirement-hosts-number-lists` |
+| Remote list push | Expose `sync-to-remote` (auth **17**) | `requirement-grok-auth-backup` · `requirement-hosts-number-lists` |
 | Per-login crontab timers | Expose `add-crontab` | `requirement-grok-crontab` |
 | Sudoers draft print | Expose `print-sudoers` | `requirement-three-layer-privilege-model` |
 | Admin sudoers install script | Expose `print-sudoers-install-script` | `requirement-three-layer-privilege-model` |
@@ -143,9 +143,9 @@ sudoer-{{YYYYMMDD}}-grok-cli-{{username}}-{{action}}-{{n}}.json
 | `check-session` | Confirm grok is logged in (`grok -p hello` first; PRoot reaper when `proot` is on PATH) |
 | `backup` | Check session, push `~/.grok/auth.*` to `/var/grok-cli` (passwordless `sudo grok-cli backup` after sudoer-adm) |
 | `sync-auth` | Copy `/var/grok-cli/auth.*` into `~/.grok` with no sudo |
-| `sync-auth-from-remote` | Copy a remote host's `/var/grok-cli/auth.*` into `~/.grok` |
-| `sync-auth-to-remote` | Copy this login's `~/.grok/auth.*` onto a remote login's `~/.grok` |
-| `sync-to-remote` | Ask how many remote hosts and users, then upload `~/.grok/auth.*` |
+| `sync-auth-from-remote` | Copy a remote host's `/var/grok-cli/auth.*` into `~/.grok`; TTY shows a numbered host list and still accepts a typed host |
+| `sync-auth-to-remote` | Copy this login's `~/.grok/auth.*` onto a remote login's `~/.grok`; TTY shows the same host list |
+| `sync-to-remote` | Ask how many remote hosts and users, then upload `~/.grok/auth.*`; TTY host question is the numbered list |
 | `add-crontab` | Add backup and sync-auth jobs to this login's crontab |
 | `print-sudoers` | Emit project-sudoers-file (draft) for admin install |
 | `print-sudoers-install-script` | Write admin script for sudo install/uninstall/replace |
@@ -314,6 +314,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | 2026-10-10 | Active (1.10.3) | Logged-out not-available line follows default-interaction **2.26.0** |
 | 2026-10-12 | Active (1.10.4) | This-login-only start list follows default-interaction **2.27.0** (**1** grok-auth, **2** run, **6** self-management, **7** language, **9** Exit) |
 | 2026-11-17 | Active (1.11.0) | `sync-to-remote` is auth **17**; this-login-only start list follows default-interaction **2.28.0** |
+| 2026-11-24 | Active (1.12.0) | TTY host question for the three sync verbs follows `requirement-hosts-number-lists` |
 
 ---
 
@@ -333,12 +334,13 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | **TP-GROK-CLI-30**–**38** | `tests/test_domain_grok_cli.sh` | have |
 | **TP-GROK-CLI-50** | `tests/test_domain_grok_cli.sh` | have — `sync-auth-to-remote` |
 | **TP-GROK-CLI-51** | `tests/test_domain_grok_cli.sh` | have — `sync-to-remote` |
+| **TP-GROK-CLI-52** | `tests/test_domain_grok_cli.sh` | have — hosts number list |
 | **TP-GROK-CLI-46** | `tests/test_domain_grok_cli.sh` | have — `run` `--no-auto-update` |
 | **TP-GROK-CLI-47**, **TP-GROK-CLI-48** | `tests/test_domain_grok_cli.sh` | have — probe dispatch `command -v proot` → reaper; else simple `-p` |
 
 **Matrix:** `reviews/requirement-test-matrix.md`  
 **Map:** `reviews/test-plan.md`.
 
-**Last Updated**: 2026-11-17 (1.11.0 — `sync-to-remote` is auth **17**. 1.10.4 followed default-interaction **2.27.0**.)  
+**Last Updated**: 2026-11-24 (1.12.0 — TTY host question follows `requirement-hosts-number-lists`. 1.11.0 made `sync-to-remote` auth **17**.)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

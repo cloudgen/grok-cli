@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-shell-cli-storage.md  
-**Status**: Active (Version 1.4.1)  
+**Status**: Active (Version 1.4.2)  
 **Area**: shell  
 **Key**: `requirement-shell-cli-storage`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -147,6 +147,7 @@ tmp="${EFFECTIVE_STORAGE_DIR}/${APP_NAME}.$$"
 6. Persistence **MUST** be under the invoking login’s `$HOME` (per-user). **MUST** include `${APP_NAME}`.  
 7. Preferred remote SPEC for `sync-auth-from-remote` **MUST** live here as leaf **`preferred-remote`** (mode **0600**). Semantics (load / save / TTY default) are **`requirement-grok-auth-backup`**. **MUST NOT** put that leaf in the cache folder or under `/var/grok-cli`.
 8. Menu language **MUST** live here as leaf **`language`** (one line, mode **0600**). Codes and load/save semantics are **`requirement-shell-cli-language`**. **MUST NOT** put that leaf in the cache folder or under `/var/grok-cli`. A bad first line **MUST NOT** be rewritten by the loader.
+9. Sync host history **MUST** live here as leaf **`sync-hosts`** (one host per line, mode **0600**). Which verbs write it, and how the TTY list is built, are **`requirement-hosts-number-lists`**. **MUST NOT** put that leaf in the cache folder or under `/var/grok-cli`.
 
 ### 2.6 Wire and diagnostics
 
@@ -187,6 +188,7 @@ Git Bash omits the 2nd fallback line. Mac prints preferred under `/tmp/cache/`, 
 | **Git Bash** | `/tmp/cache/cache-${APP_NAME}-${login}-$$` then `${HOME}/AppData/Local/Temp/cache-${APP_NAME}-$$` |
 | **Mac** | `/tmp/cache/cache-${APP_NAME}-${login}-$$` then `${HOME}/Library/Caches/cache-${APP_NAME}-$$` then `${HOME}/cache/cache-${APP_NAME}-$$` |
 | **Persistence** | `${HOME}/.local/grok-cli` |
+| **Sync hosts leaf** | `${HOME}/.local/grok-cli/sync-hosts` (mode `0600`; law `requirement-hosts-number-lists`) |
 | **Persistence resolver** | `util_resolve_persistent_storage` |
 | **Call sites** | `app_main`, `app_about`, domain staging (cache) |
 | **Not used for** | Durable `/var/grok-cli` deposit; install `~/.local/bin`; ram-drive project dests |
@@ -265,6 +267,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | AC-7 | Persistence path is `${HOME}/.local/${APP_NAME}` and the directory exists after resolve |
 | AC-8 | Preferred remote SPEC is `${HOME}/.local/${APP_NAME}/preferred-remote` (not cache, not `/var/grok-cli`) — proven with TP-GROK-CLI-41 |
 | AC-10 | Menu language leaf is `${HOME}/.local/${APP_NAME}/language` (mode 0600; not cache, not `/var/grok-cli`) — proven with TP-CLI-32 |
+| AC-11 | Sync host history leaf is `${HOME}/.local/${APP_NAME}/sync-hosts` (mode 0600; not cache, not `/var/grok-cli`; one line per host) — proven with TP-GROK-CLI-52 |
 
 ---
 
@@ -276,6 +279,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | `requirement-shell-termux-coding` | Cache/`tmp`/`shm` are not exec paths on Termux |
 | `requirement-domain-grok-cli` | Staging use |
 | `requirement-shell-cli-interface` | About fields |
+| `requirement-hosts-number-lists` | Persistence leaf `sync-hosts` |
 | `requirement-shell-local-self-management` | `USER_BIN` is not persistence |
 | `docs/requirements/index.md` | Registry |
 
@@ -289,6 +293,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | **TP-CLI-12** | same | **have** — Linux preferred `/dev/shm/cache/cache-${APP_NAME}-${login}-$$`; 1st `/tmp/cache/...`; 2nd `${HOME}/.cache/cache-${APP_NAME}-$$`; Git Bash and Mac chains; silent skip of preferred; persistence `${HOME}/.local/${APP_NAME}`; live dir exists; not `/dev/shm/${APP_NAME}-${login}` |
 | **TP-GROK-CLI-41** | `tests/test_domain_grok_cli.sh` | **have** — preferred-remote leaf under persistence, not cache |
 | **TP-CLI-32** | `tests/test_cli.sh` | **have** — language leaf under persistence, mode 0600, not cache |
+| **TP-GROK-CLI-52** | `tests/test_domain_grok_cli.sh` | **have** — `sync-hosts` under persistence, mode 0600, one line per host |
 
 **Matrix:** `reviews/requirement-test-matrix.md`  
 **Map:** `reviews/test-plan.md`
@@ -305,9 +310,10 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | 2026-09-07 | Active 1.3.0 | Persistence leaf `preferred-remote` for sync-auth-from-remote preferred SPEC |
 | 2026-09-27 | Active 1.4.0 | Per-login per-process cache leaves. Linux shm → tmp → `${HOME}/.cache`. Git Bash tmp → AppData Local Temp. Mac tmp → Library/Caches → `${HOME}/cache`. Silent tier miss. `about` prints used / preferred / 1st / 2nd |
 | 2026-09-28 | Active 1.4.1 | Persistence leaf `language` for the menu language (`requirement-shell-cli-language`) |
+| 2026-11-24 | Active 1.4.2 | Persistence leaf `sync-hosts` for hosts used by sync verbs (`requirement-hosts-number-lists`) |
 
 ---
 
-**Last Updated**: 2026-09-28  
+**Last Updated**: 2026-11-24  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

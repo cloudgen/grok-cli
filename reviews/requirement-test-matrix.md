@@ -1,7 +1,7 @@
 # Requirement ↔ test matrix — grok-cli
 
-**Updated:** 2026-11-18 (1.8.50 README figure for the grok artifact name and `~/.grok` place; behavior unchanged from 1.8.49)  
-**Product VERSION:** 1.8.50
+**Updated:** 2026-11-27 (1.8.52 hosts number list skips a loopback block list and stays inside the PTY bound; `sync-hosts` stores each host once)  
+**Product VERSION:** 1.8.52
 **Suite:** `tests/run.sh`
 
 | Requirement key | Area | TP families | Coverage notes |
@@ -12,7 +12,8 @@
 | requirement-project-folder | architecture | TP-LC-01, TP-GROK-CLI-07, TP-VCLI-15 | src ship unit; `/var/grok-cli` store; Termux `PREFIX` / `~/.grok/downloads` |
 | requirement-three-layer-privilege-model | architecture | TP-GROK-CLI-01, 01b, 02, 12, 14, 15, 15b, 19, 20, 21, 21b, 22e, 23, 23b, 23c, 24* | Trust tiers; submit; independent generate; inbound; host-probe add/update |
 | requirement-sudoer-json-file | architecture | TP-GROK-CLI-22* · 24* | JSON grant is `grok-cli backup` only |
-| requirement-grok-auth-backup | backup | TP-GROK-CLI-03..10, 12 · 30..45 · 47 · 48 · 49 · 50 · 51 | Live `grok -p hello` session gate (before `auth.json`); always bounded (default 14s); timeout is not logged-out; `proot` on PATH → TSTP-safe reaper else simple `-p`; elevated probe uses `SUDO_USER` home; grant-present child fail is not missing sudoers; deposit; sync-auth; sync-auth-from-remote; sync-auth-to-remote (still pushes when logged in); sync-to-remote (auth **17**; numbered host/user list; still pushes when logged in; does not write preferred-remote); skip pull when already logged in; preferred SPEC in persistence; TTY menu SPEC prompt; production dest fail-closed |
+| requirement-grok-auth-backup | backup | TP-GROK-CLI-03..10, 12 · 30..45 · 47 · 48 · 49 · 50 · 51 · 52 | Live `grok -p hello` session gate (before `auth.json`); always bounded (default 14s); timeout is not logged-out; `proot` on PATH → TSTP-safe reaper else simple `-p`; elevated probe uses `SUDO_USER` home; grant-present child fail is not missing sudoers; deposit; sync-auth; sync-auth-from-remote; sync-auth-to-remote (still pushes when logged in); sync-to-remote (auth **17**; numbered host/user list; still pushes when logged in; does not write preferred-remote); skip pull when already logged in; preferred SPEC in persistence; TTY host question follows `requirement-hosts-number-lists`; production dest fail-closed |
+| requirement-hosts-number-lists | backup | TP-GROK-CLI-52 · TP-GROK-CLI-34 · TP-GROK-CLI-41 | TTY numbered hosts from the OS hosts file, `~/.ssh/config`, and sync history; a loopback line including a large `0.0.0.0` block list contributes no rows and does not stall the prompt; hosts-file rows stop at 64; the suite uses a hosts fixture; no duplicate; row 0 and a typed host; `sync-hosts` mode 0600 stores each host once; preferred SPEC stays the chooser default |
 | requirement-grok-setup | domain | TP-VCLI-01..09 · 11..42 · TP-CLI-04 · TP-CLI-13 · TP-CLI-31 · TP-GROK-CLI-46 | Peer grok channel + artifact; TTY keep / reinstall / Exit; `update-grok`; `reinstall` on grok-auth **16**; Git Bash `windows-*` `.exe`; Android ET_EXEC wrapper; Termux proot `--kill-on-exit` + `proot-exit-reaper` / `start-services.sh` bind; heal wrapper; `run` without auto-update |
 | requirement-grok-crontab | domain | TP-GROK-CLI-26..29 · TP-CLI-04 · TP-CLI-13 | Per-login crontab jobs; grant gate is this `id -un` |
 | requirement-shell-cli-interface | shell | TP-CLI-* · TP-VCLI-01 · TP-VCLI-33 · TP-VCLI-37..42 · TP-ONL-* · TP-GROK-CLI-46 · TP-LC-46 | Commands, flags, dispatch; `setup` (TTY reinstall); `update-grok`; `reinstall`; `run`; online verbs; TP-CLI-18 no frozen login in Active REQ samples; `--debug` dual mention TP-CLI-25..28; `rc-test --rc zprofile` |
@@ -34,9 +35,9 @@
 | requirement-shell-termux-coding | shell | TP-VCLI-15..32 · TP-LC-01 · TP-CLI-01 · TP-GROK-CLI-35..38 · 44 · 45 · 47 · 48 · 49 · TP-CLI-21 · 23 | `PREFIX`/`pkg`/`noexec`; Android ET_EXEC; wrapper `--kill-on-exit` / `proot-exit-reaper` / `start-services.sh` bind; probe dispatch `proot` → TSTP-safe reaper else simple `-p`; grok-cli dest stays `USER_BIN` |
 | requirement-shell-idempotency | shell | TP-LC-03,07 · TP-GROK-CLI-08 · 29 | Re-install; auth overwrite; crontab no-duplicate |
 | requirement-shell-interactive-vs-noninteractive | shell | TP-LC-05 · TP-GROK-CLI-15 · 15b · 34 · TP-CLI-15 · TP-VCLI-37..39 | Confirm fail-closed; TTY `setup` keep/reinstall/Exit; no `$()` of `prompt_ask` |
-| requirement-shell-cli-storage | shell | TP-CLI-**06**, **12**, **32** · TP-GROK-CLI-41 · TP-VCLI-15 | Per-login per-process cache (`cache-${APP_NAME}-${login}-$$` on shm/tmp) + persistence `${HOME}/.local/${APP_NAME}` (preferred-remote and language leaves); silent tier miss; Termux cache may be `noexec` |
+| requirement-shell-cli-storage | shell | TP-CLI-**06**, **12**, **32** · TP-GROK-CLI-41 · TP-GROK-CLI-52 · TP-VCLI-15 | Per-login per-process cache (`cache-${APP_NAME}-${login}-$$` on shm/tmp) + persistence `${HOME}/.local/${APP_NAME}` (preferred-remote, language, and sync-hosts leaves); silent tier miss; Termux cache may be `noexec` |
 | requirement-shell-internal-volatile-timer | shell | TP-CLI-25 · 26 · 27 · 28 | Named volatile `util_int_timer_*`; `--debug menu` elapsed of each paint step; JSON stdout stays pure |
-| requirement-domain-grok-cli | domain | TP-GROK-CLI-01,02,11,14,15,19,20,21*,23*,24* · 26..29 · 46..48 · 50 · 51 · TP-CLI-04,06 · TP-VCLI-02 · TP-VCLI-33 · TP-VCLI-37..42 · TP-CLI-31 | Surface verbs/help/about including `setup` (TTY reinstall), `update-grok`, `reinstall`, `run`, `sync-auth-to-remote`, `sync-to-remote` (auth **17**), `check-session` (PRoot-aware `-p`) |
+| requirement-domain-grok-cli | domain | TP-GROK-CLI-01,02,11,14,15,19,20,21*,23*,24* · 26..29 · 46..48 · 50 · 51 · 52 · TP-CLI-04,06 · TP-VCLI-02 · TP-VCLI-33 · TP-VCLI-37..42 · TP-CLI-31 | Surface verbs/help/about including `setup` (TTY reinstall), `update-grok`, `reinstall`, `run`, `sync-auth-to-remote`, `sync-to-remote` (auth **17**; TTY host question is the hosts number list), `check-session` (PRoot-aware `-p`) |
 | requirement-domain-folder-backup | superseded | n/a | Retired |
 | requirement-folder-archive-backup* | superseded | n/a | Retired (TP-GROK-CLI-11 proves restore unknown) |
 

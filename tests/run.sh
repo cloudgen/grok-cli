@@ -9,6 +9,8 @@
 # Usage:
 #   ./tests/run.sh
 #   sh tests/run.sh
+#   sh tests/run.sh sync
+# Domain groups: sudoers, crontab, sync, session, run, probe
 #
 # Exit 0 when all assertions pass; non-zero when any fail.
 # =============================================================================
@@ -56,11 +58,26 @@ if [ ! -x "${SCRIPT}" ]; then
     chmod +x "${SCRIPT}" 2>/dev/null || true
 fi
 
-run_test_cli
-run_test_local_lifecycle
-run_test_domain_grok_cli
-run_test_grok_setup
-run_test_online_install
+case "${1:-all}" in
+    all)
+        run_test_cli
+        run_test_local_lifecycle
+        run_test_domain_grok_cli
+        run_test_grok_setup
+        run_test_online_install
+        ;;
+    sudoers) run_test_domain_sudoers ;;
+    crontab) run_test_domain_crontab ;;
+    sync) run_test_domain_sync ;;
+    session) run_test_domain_session ;;
+    run) run_test_domain_run ;;
+    probe) run_test_domain_probe ;;
+    *)
+        printf 'Unknown test group: %s\n' "${1}" >&2
+        printf 'Use: all, sudoers, crontab, sync, session, run, probe\n' >&2
+        exit 2
+        ;;
+esac
 
 printf '\n== summary ==\n'
 printf 'PASS=%s FAIL=%s SKIP=%s\n' "${PASS}" "${FAIL}" "${SKIP}"

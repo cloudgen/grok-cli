@@ -6,6 +6,9 @@
 # Privilege peer:  requirement-three-layer-privilege-model
 # JSON grant:      requirement-sudoer-json-file
 # TP family: TP-GROK-CLI-*
+# Each group has its own fake home. Run one group:
+#   sh tests/run.sh sync
+# Groups: sudoers, crontab, sync, session, run, probe
 # =============================================================================
 
 # shellcheck source=helpers.sh
@@ -44,9 +47,22 @@ AUTH
 
 run_test_domain_grok_cli() {
     t_header "Domain grok-cli (TP-GROK-CLI)"
-
     require_cmd sh
+    run_test_domain_sudoers
+    run_test_domain_crontab
+    run_test_domain_sync
+    run_test_domain_session
+    run_test_domain_run
+    run_test_domain_probe
+}
 
+run_test_domain_sudoers() {
+    t_header "Sudoers drafts"
+    if _why=$(ci_sudoers_skip_reason); then
+        t_skip "sudoers tests: ${_why}"
+        return 0
+    fi
+    require_cmd sh
     ci_isolated_env
 
     # TP-GROK-CLI-01 print-sudoers human emits fragment; Type 0 must not install /etc
@@ -482,6 +498,13 @@ STUB25
 
     HOME="${CI_HOME}" sh "${SCRIPT}" remove-project-sudoers --force "${CI_HOME}/.config/grok-cli/sudoers.fragment" >/dev/null 2>&1 || true
     HOME="${CI_HOME}" sh "${SCRIPT}" remove-project-sudoers --force "${CI_HOME}/.config/grok-cli/sudoers.fragment-otheruser" >/dev/null 2>&1 || true
+    ci_cleanup_env
+}
+
+run_test_domain_crontab() {
+    t_header "Crontab"
+    require_cmd sh
+    ci_isolated_env
 
     # TP-GROK-CLI-26..29 add-crontab (isolated fake crontab; never the operator crontab)
     : "${CI_SUDOERS_D:=${CI_HOME}/sudoers.d}"
@@ -619,6 +642,13 @@ FAKECRON
     assert_contains "TP-GROK-CLI-28b json user is id -un" "${_j}" "\"user\":\"${_user_cron}\""
 
     rm -f "${CI_SUDOERS_D}/grok-cli-${_user_cron}" "${_cron_store}" "${CI_GLOBAL_BIN}/grok-cli"
+    ci_cleanup_env
+}
+
+run_test_domain_sync() {
+    t_header "Sync and host list"
+    require_cmd sh
+    ci_isolated_env
 
     # TP-GROK-CLI-30..34 sync-auth-from-remote (isolated fake scp; never real SSH)
     # Logged-out dest: drop fake grok so the live probe is not valid.
@@ -725,9 +755,13 @@ FAKESCP
     # Fake scp only; never real SSH. Kill the child if it still hangs after timeout.
     # Clear preferred-remote so this case proves the prompt without a stored default.
     rm -f "${CI_HOME}/.local/grok-cli/preferred-remote"
+    : > "${CI_HOME}/hosts-empty"
+    : > "${CI_HOME}/ssh-config-empty"
     if command -v python3 >/dev/null 2>&1; then
         _pty_out=$(
             HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-menu-remote" \
+            GROK_CLI_HOSTS_FILE="${CI_HOME}/hosts-empty" \
+            GROK_CLI_SSH_CONFIG="${CI_HOME}/ssh-config-empty" \
             GROK_CLI_SCP="${_fake_scp}" GROK_CLI_REMOTE_FIXTURE="${CI_HOME}/remote-store" \
             GROK_CLI_REMOTE_ROOT="/var/grok-cli" \
             PTY_IN="1
@@ -776,7 +810,7 @@ sys.stdout.buffer.write(out.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
 PY
         )
         assert_contains "TP-GROK-CLI-34 menu pick 3 shows SPEC prompt" "${_pty_out}" \
-            "Remote (user@host, IPv4, domain, or user@domain):"
+            "Choose a number, or type a host:"
         assert_contains "TP-GROK-CLI-34 menu pick 3 completes" "${_pty_out}" \
             "sync-auth-from-remote complete"
         assert_not_contains "TP-GROK-CLI-34 SPEC not mixed with prompt text" "${_pty_out}" \
@@ -807,6 +841,8 @@ PY
         : > "${_scp_log}"
         _pty_out=$(
             HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-pref-tty" \
+            GROK_CLI_HOSTS_FILE="${CI_HOME}/hosts-empty" \
+            GROK_CLI_SSH_CONFIG="${CI_HOME}/ssh-config-empty" \
             GROK_CLI_SCP="${_fake_scp}" GROK_CLI_REMOTE_FIXTURE="${CI_HOME}/remote-store" \
             GROK_CLI_SCP_LOG="${_scp_log}" GROK_CLI_REMOTE_ROOT="/var/grok-cli" \
             PTY_IN="1
@@ -855,7 +891,7 @@ sys.stdout.buffer.write(out.replace(b"\r\n", b"\n").replace(b"\r", b"\n"))
 PY
         )
         assert_contains "TP-GROK-CLI-41 TTY prompt shows stored default at end" "${_pty_out}" \
-            "Remote (user@host, IPv4, domain, or user@domain) [operator@192.0.2.10]:"
+            "Choose a number, or type a host [operator@192.0.2.10]:"
         assert_contains "TP-GROK-CLI-41 empty Enter uses stored SPEC" "${_pty_out}" \
             "sync-auth-from-remote complete"
         assert_contains "TP-GROK-CLI-41 empty Enter scp src" "$(cat "${_scp_log}")" \
@@ -1137,6 +1173,8 @@ FAKESCP
         : > "${_scp_log}"
         : > "${_ssh_log}"
         _pty=$(HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-list" \
+            GROK_CLI_HOSTS_FILE="${CI_HOME}/hosts-empty" \
+            GROK_CLI_SSH_CONFIG="${CI_HOME}/ssh-config-empty" \
             GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
             GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
             GROK_CLI_SSH_LOG="${_ssh_log}" \
@@ -1154,6 +1192,155 @@ carol
     else
         t_skip "TP-GROK-CLI-51e TTY prompts (no python3 for PTY)"
     fi
+
+    # TP-GROK-CLI-52 hosts number list: OS hosts file + ~/.ssh/config + sync
+    # history, no duplicates, row 0 or a typed host outside the list, and
+    # persistence sync-hosts stores each host once.
+    _hosts_fix="${CI_HOME}/hosts-fixture"
+    _ssh_cfg="${CI_HOME}/.ssh/config"
+    _sync_hosts="${CI_HOME}/.local/grok-cli/sync-hosts"
+    mkdir -p "${CI_HOME}/.ssh" "${CI_HOME}/.local/grok-cli"
+    cat > "${_hosts_fix}" <<'HOSTS'
+127.0.0.1 localhost
+::1 localhost ip6-localhost
+192.0.2.10 box.example.com box
+192.0.2.10 box.example.com
+HOSTS
+    cat > "${_ssh_cfg}" <<'SSHCFG'
+Host *
+    User nope
+
+Host box.example.com
+    HostName 192.0.2.10
+
+Host desk extra*
+    HostName desk.example.com
+SSHCFG
+    printf '%s\n' 'box.example.com' 'from-history.example' 'from-history.example' 'Desk' > "${_sync_hosts}"
+    printf '%s\n' 'ops@kept.example' > "${CI_HOME}/.local/grok-cli/preferred-remote"
+    chmod 0600 "${_sync_hosts}" "${CI_HOME}/.local/grok-cli/preferred-remote"
+    gc_write_valid_auth "${CI_HOME}/.grok-list"
+    rm -rf "${_push_dest}"
+    mkdir -p "${_push_dest}"
+    : > "${_scp_log}"
+    : > "${_ssh_log}"
+    if command -v python3 >/dev/null 2>&1; then
+        _pty=$(HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-list" \
+            GROK_CLI_HOSTS_FILE="${_hosts_fix}" \
+            GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
+            GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
+            GROK_CLI_SSH_LOG="${_ssh_log}" \
+            PTY_IN="1
+6
+carol
+" ci_pty_capture "${SCRIPT}" sync-to-remote)
+        assert_contains "TP-GROK-CLI-52 lists hosts-file address" "${_pty}" "1. 192.0.2.10"
+        assert_contains "TP-GROK-CLI-52 lists hosts-file name" "${_pty}" "2. box.example.com"
+        assert_contains "TP-GROK-CLI-52 lists hosts-file alias" "${_pty}" "3. box
+"
+        assert_contains "TP-GROK-CLI-52 lists ssh Host" "${_pty}" "4. desk
+"
+        assert_contains "TP-GROK-CLI-52 lists ssh HostName" "${_pty}" "5. desk.example.com"
+        assert_contains "TP-GROK-CLI-52 lists sync history" "${_pty}" "6. from-history.example"
+        assert_contains "TP-GROK-CLI-52 lists preferred host" "${_pty}" "7. kept.example"
+        assert_contains "TP-GROK-CLI-52 offers outside entry" "${_pty}" "0. Enter a host"
+        assert_contains "TP-GROK-CLI-52 choose prompt" "${_pty}" "Choose a number, or type a host:"
+        assert_not_contains "TP-GROK-CLI-52 skips localhost" "${_pty}" "localhost"
+        assert_not_contains "TP-GROK-CLI-52 skips wildcard user" "${_pty}" "nope"
+        assert_contains "TP-GROK-CLI-52 number pick scp" "$(cat "${_scp_log}")" \
+            "carol@from-history.example:.grok/auth.json"
+        _once=$(grep -c -x 'from-history.example' "${_sync_hosts}" || true)
+        assert_eq "TP-GROK-CLI-52 history host stored once" "1" "${_once}"
+        _desk=$(grep -c -x 'Desk' "${_sync_hosts}" || true)
+        assert_eq "TP-GROK-CLI-52 keeps first spelling" "1" "${_desk}"
+
+        : > "${_scp_log}"
+        _pty=$(HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-list" \
+            GROK_CLI_HOSTS_FILE="${_hosts_fix}" \
+            GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
+            GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
+            GROK_CLI_SSH_LOG="${_ssh_log}" \
+            PTY_IN="1
+0
+outside.example
+dave
+" ci_pty_capture "${SCRIPT}" sync-to-remote)
+        assert_contains "TP-GROK-CLI-52 outside prompt" "${_pty}" "Remote host (IPv4 or domain):"
+        assert_contains "TP-GROK-CLI-52 outside scp" "$(cat "${_scp_log}")" \
+            "dave@outside.example:.grok/auth.json"
+        assert_contains "TP-GROK-CLI-52 outside complete" "${_pty}" "sync-to-remote complete"
+        _outn=$(grep -c -x 'outside.example' "${_sync_hosts}" || true)
+        assert_eq "TP-GROK-CLI-52 outside host stored once" "1" "${_outn}"
+
+        # A Termux-sized block list (0.0.0.0 name, thousands of lines) must
+        # not become the numbered list and must still show the real host
+        # inside the default PTY bound.
+        _block="${CI_HOME}/hosts-block"
+        {
+            printf '%s\n' '127.0.0.1 localhost'
+            printf '%s\n' '::1 localhost ip6-localhost'
+            _bi=0
+            while [ "${_bi}" -lt 4000 ]; do
+                printf '%s\n' "0.0.0.0 blocked${_bi}.example"
+                _bi=$((_bi + 1))
+            done
+            printf '%s\n' '192.0.2.10 box.example.com box'
+        } > "${_block}"
+        : > "${_scp_log}"
+        _pty=$(HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-list" \
+            GROK_CLI_HOSTS_FILE="${_block}" \
+            GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
+            GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
+            GROK_CLI_SSH_LOG="${_ssh_log}" \
+            PTY_TIMEOUT=6 PTY_IN="1
+1
+carol
+" ci_pty_capture "${SCRIPT}" sync-to-remote)
+        assert_contains "TP-GROK-CLI-52 block list still shows address" "${_pty}" \
+            "1. 192.0.2.10"
+        assert_contains "TP-GROK-CLI-52 block list still shows name" "${_pty}" \
+            "2. box.example.com"
+        assert_contains "TP-GROK-CLI-52 block list offers outside entry" "${_pty}" \
+            "0. Enter a host"
+        assert_not_contains "TP-GROK-CLI-52 block list skips blocked name" "${_pty}" \
+            "blocked0.example"
+        assert_not_contains "TP-GROK-CLI-52 block list skips localhost" "${_pty}" \
+            "localhost"
+        assert_contains "TP-GROK-CLI-52 block list number pick scp" "$(cat "${_scp_log}")" \
+            "carol@192.0.2.10:.grok/auth.json"
+    else
+        t_skip "TP-GROK-CLI-52 TTY host list (no python3 for PTY)"
+    fi
+    _out=$(HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-list" \
+        GROK_CLI_HOSTS_FILE="${_hosts_fix}" \
+        GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
+        GROK_CLI_PUSH_DEST="${_push_dest}" GROK_CLI_SCP_LOG="${_scp_log}" \
+        GROK_CLI_SSH_LOG="${_ssh_log}" \
+        sh "${SCRIPT}" sync-to-remote 1 198.51.100.8 eve 2>/dev/null)
+    assert_eq "TP-GROK-CLI-52 argv remember exit 0" 0 "$?"
+    assert_contains "TP-GROK-CLI-52 argv complete" "${_out}" "sync-to-remote complete"
+    _argvn=$(grep -c -x '198.51.100.8' "${_sync_hosts}" || true)
+    assert_eq "TP-GROK-CLI-52 argv host stored" "1" "${_argvn}"
+    HOME="${CI_HOME}" GROK_HOME="${CI_HOME}/.grok-list" \
+        GROK_CLI_HOSTS_FILE="${_hosts_fix}" \
+        GROK_CLI_SCP="${_push_scp}" GROK_CLI_SSH="${_fake_ssh}" \
+        GROK_CLI_PUSH_DEST="${_push_dest}" \
+        sh "${SCRIPT}" sync-to-remote 1 198.51.100.8 eve >/dev/null 2>&1
+    _argvn=$(grep -c -x '198.51.100.8' "${_sync_hosts}" || true)
+    assert_eq "TP-GROK-CLI-52 argv host still once" "1" "${_argvn}"
+    _smode=$(stat -c '%a' "${_sync_hosts}" 2>/dev/null || stat -f '%OLp' "${_sync_hosts}" 2>/dev/null || echo "")
+    assert_eq "TP-GROK-CLI-52 sync-hosts mode 0600" "600" "${_smode}"
+    case "${_sync_hosts}" in
+        */.local/grok-cli/sync-hosts) t_pass "TP-GROK-CLI-52 leaf is under persistence" ;;
+        *) t_fail "TP-GROK-CLI-52 leaf not under persistence: ${_sync_hosts}" ;;
+    esac
+    ci_cleanup_env
+}
+
+run_test_domain_session() {
+    t_header "Login check"
+    require_cmd sh
+    ci_isolated_env
 
     # TP-GROK-CLI-35 expired auth.json vs live probe / local cookies
     gc_write_expired_auth "${CI_HOME}/.grok"
@@ -1373,6 +1560,11 @@ FAKESUDO
     fi
 
     ci_cleanup_env
+}
+
+run_test_domain_run() {
+    t_header "Start grok"
+    require_cmd sh
 
     # TP-GROK-CLI-46 run starts grok with --no-auto-update
     ci_isolated_env
@@ -1430,6 +1622,11 @@ EOS
     assert_eq "TP-GROK-CLI-46 missing grok exit 1" 1 "${_ec}"
     assert_contains "TP-GROK-CLI-46 missing grok Next setup" "${_err}" "setup"
     ci_cleanup_env
+}
+
+run_test_domain_probe() {
+    t_header "Login probe"
+    require_cmd sh
 
     # TP-GROK-CLI-47 source dispatch: proot on PATH uses reaper.
     _src=$(cat "${SCRIPT}")

@@ -1,5 +1,5 @@
 **file**: docs/requirements/requirement-grok-auth-backup.md  
-**Status**: Active (Version 1.11.0)  
+**Status**: Active (Version 1.12.0)  
 **Area**: backup  
 **Key**: `requirement-grok-auth-backup`  
 **Philosophy**: CIAO **v2.10.2** / CIAO-Lite (Caution • Intentional • Anti-fragile • Over-engineered / Over-protect)
@@ -38,7 +38,7 @@ It supersedes folder-archive backup/retention law for this product.
 | Use the shared login | If grok is **not** already logged in, grok-cli copies those files into your `~/.grok` as 0600, no sudo. If grok **is** logged in, it does not copy | `grok-cli sync-auth` |
 | Pull from another host | Same login check; then `scp` that host’s store into your `~/.grok` | `grok-cli sync-auth-from-remote user@192.0.2.10` |
 | Push to another host | `ssh` + `scp` this login’s `~/.grok/auth.*` onto that login’s `~/.grok` (no sudo; still runs when this grok is already logged in) | `grok-cli sync-auth-to-remote user@192.0.2.10` |
-| Push to several hosts | Ask how many, then each remote host and remote user. Check `~/.grok` first. Copy `auth.*` onto each login’s `~/.grok`. Auth **17**. Still runs when logged in. `--json` does not prompt | `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
+| Push to several hosts | Ask how many, then each remote host and remote user. On a terminal the host question is a numbered list (`requirement-hosts-number-lists`). Check `~/.grok` first. Copy `auth.*` onto each login’s `~/.grok`. Auth **17**. Still runs when logged in. `--json` does not prompt | `grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob` |
 
 Jargon: you run these commands **as yourself**. The live question is `grok -p hello` (one prompt, then grok exits). grok-cli does **not** print grok’s answer.
 
@@ -105,8 +105,8 @@ A file under grok home can look valid while grok cannot talk to xAI (revoked ref
    - `{{domain-name}}` (example shape `host.example.com`)
    - `{{user}}@{{domain-name}}` (example shape `user@host.example.com`)
 4. When SPEC has no `user@`, SSH **MUST** use the invoking login / ssh config (do not invent a Unix login).  
-5. **MUST** reject empty SPEC, extra `@`, paths, and shell metacharacters. Off-TTY missing SPEC **MUST** fail closed with Next: `grok-cli sync-auth-from-remote USER@HOST`. On TTY with no operand, **MAY** prompt for SPEC via current-shell `prompt_ask` + `PROMPT_ASK_VALUE` (**MUST NOT** `_spec=$(prompt_ask …)` — INC-20260902-001).  
-5b. Preferred SPEC **MUST** be stored in persistence storage (`requirement-shell-cli-storage`) as leaf **`preferred-remote`** (mode **0600**). After a successful pull, **MUST** save the SPEC that worked. On TTY with no operand, **MUST** load that leaf first (if present and still a valid SPEC). When a preferred value is stored, the prompt **MUST** show it at the **end** of the prompt as the default (`… [user@192.0.2.10]: `). Empty input (Enter) **MUST** use that default. No stored value → no default suffix; empty input still fail-closed. **MUST NOT** treat an invalid stored line as a default.  
+5. **MUST** reject empty SPEC, extra `@`, paths, and shell metacharacters. Off-TTY missing SPEC **MUST** fail closed with Next: `grok-cli sync-auth-from-remote USER@HOST`. On TTY with no operand, the host question **MUST** follow **`requirement-hosts-number-lists`** (numbered list, row **0**, or a typed host or SPEC). The read **MUST** stay in the current shell (**MUST NOT** `_spec=$(…)` — INC-20260902-001).  
+5b. Preferred SPEC **MUST** be stored in persistence storage (`requirement-shell-cli-storage`) as leaf **`preferred-remote`** (mode **0600**). After a successful pull, **MUST** save the SPEC that worked, and **MUST** remember the host (not the remote user) in persistence leaf **`sync-hosts`** (`requirement-hosts-number-lists`). On TTY with no operand, **MUST** load `preferred-remote` first (if present and still a valid SPEC). When a preferred value is stored, the chooser **MUST** show it at the **end** of the prompt (`Choose a number, or type a host [user@192.0.2.10]: `). Empty input (Enter) **MUST** use that default. No stored value → no default suffix; empty input still fail-closed. **MUST NOT** treat an invalid stored line as a default.  
 6. Transport **MUST** be `scp` in **BatchMode** (no password hang). Override `GROK_CLI_SCP` for tests. Missing `scp` **MUST** fail closed.  
 7. Remote source **MUST** be `{{GROK_CLI_REMOTE_ROOT}}/auth.json` (default `/var/grok-cli`). Optional `auth.json.lock` when present.  
 8. Dest is this login’s grok home. Dest `auth.json` **MUST** be mode `0600`. Dest dir mode `0700` when created.  
@@ -118,8 +118,8 @@ A file under grok home can look valid while grok cannot talk to xAI (revoked ref
 
 1. **MUST** route **`sync-auth-to-remote`**. Dual mention: this file **and** `requirement-shell-cli-interface`.  
 2. **MUST** be Type 0. **MUST NOT** call `sudo`. **MUST NOT** write the remote `/var/grok-cli` store.  
-3. Operand **SPEC** **MUST** use the same four forms and the same reject rules as §2.4b (empty, extra `@`, paths, shell metacharacters). Off-TTY missing SPEC **MUST** fail closed with Next: `grok-cli sync-auth-to-remote USER@HOST`. On TTY with no operand, **MAY** prompt via current-shell `prompt_ask` + `PROMPT_ASK_VALUE` (**MUST NOT** `_spec=$(prompt_ask …)`).  
-4. Preferred SPEC **MUST** use the same persistence leaf **`preferred-remote`** as §2.4b. After a successful push, **MUST** save the SPEC that worked. On TTY with no operand, **MUST** show a stored valid SPEC at the **end** of the prompt; empty Enter **MUST** use it.  
+3. Operand **SPEC** **MUST** use the same four forms and the same reject rules as §2.4b (empty, extra `@`, paths, shell metacharacters). Off-TTY missing SPEC **MUST** fail closed with Next: `grok-cli sync-auth-to-remote USER@HOST`. On TTY with no operand, the host question **MUST** follow **`requirement-hosts-number-lists`**. The read **MUST** stay in the current shell (**MUST NOT** `_spec=$(…)`).  
+4. Preferred SPEC **MUST** use the same persistence leaf **`preferred-remote`** as §2.4b. After a successful push, **MUST** save the SPEC that worked, and **MUST** remember the host in persistence leaf **`sync-hosts`**. On TTY with no operand, **MUST** show a stored valid SPEC at the **end** of `Choose a number, or type a host`; empty Enter **MUST** use it.  
 5. Source **MUST** be this login’s grok home `auth.json` (regular, non-empty file). Optional `auth.json.lock` when it is a regular non-empty file. Missing or symlink `auth.json` **MUST** fail closed. Next: `grok login`, then `grok-cli sync-auth-to-remote USER@HOST`.  
 6. Transport **MUST** be `ssh` and `scp` in **BatchMode** (no password hang). Overrides `GROK_CLI_SSH` and `GROK_CLI_SCP` for tests. Missing either binary **MUST** fail closed.  
 7. Remote dest **MUST** be that SSH login’s `~/.grok` (scp path `.grok/auth.json`). Before the copy, **MUST** `mkdir -p .grok` and `chmod 0700 .grok` on that host. After `auth.json` lands, **MUST** `chmod 0600 .grok/auth.json`. A failed prepare, copy, or `auth.json` chmod **MUST** fail closed.  
@@ -133,13 +133,13 @@ A file under grok home can look valid while grok cannot talk to xAI (revoked ref
 2. **MUST** be Type 0. **MUST NOT** call `sudo`. **MUST NOT** write a remote `/var/grok-cli` store.  
 3. Operands **MUST** be `N HOST USER` repeated: `N` then that many host/user pairs. `N` is an integer **1–32** with no leading zero. `HOST` is IPv4 or a domain name. `USER` is required (login name: letters, digits, `_`, `.`, `-`, and it starts with a letter, `_`, or a digit). **MUST** reject a mismatched count, a dangling host, empty input, extra `@`, paths, and shell metacharacters.  
 4. **MUST** check this login’s grok home **before** any prompt. The directory **MUST** exist. `auth.json` **MUST** be a regular, non-empty, non-symlink file. Other `auth.*` files that are copied **MUST** be regular, non-empty, and not symlinks. A missing directory or a missing `auth.json` **MUST** fail closed. Next: `grok login`, then `grok-cli sync-to-remote N HOST USER`.  
-5. On a TTY, with no operands, and only after that check, **MAY** prompt for the count, then each host, then each user, via current-shell `prompt_ask` + `PROMPT_ASK_VALUE` (**MUST NOT** `_spec=$(prompt_ask …)`). **MUST NOT** prompt when `JSON=1`, `QUIET=1`, or the process is off-TTY. Missing operands in those modes **MUST** fail closed with Next: `grok-cli sync-to-remote N HOST USER`.  
+5. On a TTY, with no operands, and only after that check, **MAY** prompt for the count, then each host, then each user. The count and each user **MAY** use current-shell `prompt_ask` + `PROMPT_ASK_VALUE`. Each host question **MUST** follow **`requirement-hosts-number-lists`**. The read **MUST** stay in the current shell (**MUST NOT** `_spec=$(…)`). **MUST NOT** prompt when `JSON=1`, `QUIET=1`, or the process is off-TTY. Missing operands in those modes **MUST** fail closed with Next: `grok-cli sync-to-remote N HOST USER`. After each host’s copies succeed, **MUST** remember that host in persistence leaf **`sync-hosts`**.  
 6. Transport **MUST** be `ssh` and `scp` in **BatchMode** (no password hang). Overrides `GROK_CLI_SSH` and `GROK_CLI_SCP` for tests. Missing either binary **MUST** fail closed.  
 7. Remote dest **MUST** be that SSH login’s `~/.grok` (scp path `.grok/<basename>`). Before the copies, **MUST** `mkdir -p .grok` and `chmod 0700 .grok`. After each file lands, **MUST** `chmod 0600 .grok/<basename>` for a basename that matches `auth.` plus `[A-Za-z0-9_.-]`. Host and user **MUST NOT** be interpolated into the remote shell. A failed prepare, copy, or chmod **MUST** fail closed on that target and **MUST NOT** continue to the next host.  
 8. **MUST NOT** skip because this login’s grok session is **valid**. **MUST NOT** print **`No sync-auth for logged-in environment.`** for this verb. `--force` is not required.  
 9. The grok-auth submenu **MUST** list this verb as **17** on every host and in both sessions (`requirement-shell-cli-default-interaction` **2.28.0**). **18** is not an auth row. Numbers **11–16** **MUST NOT** slide. `sync-auth-to-remote` **MUST NOT** become a numbered row.  
 10. **MUST NOT** print token values. JSON success **MUST** use type `sync-to-remote`, message `ok`, and name source, dest `.grok`, file basenames, `file_count` (files, not files times hosts), `remote_count`, and `remotes` as `user@host` separated by spaces.  
-11. **MUST NOT** write persistence leaf `preferred-remote`.  
+11. **MUST NOT** write persistence leaf `preferred-remote`. Remembering the host in `sync-hosts` is not that write.  
 12. Core tests **MUST NOT** open a real SSH session and **MUST NOT** call xAI.
 
 ### 2.5 Invocation samples (dual mention)
@@ -165,7 +165,7 @@ grok-cli --json sync-to-remote 1 host.example.com operator
 | Item | Value |
 |------|--------|
 | Product | `grok-cli` |
-| Handlers | `gc_session_uses_local_auth`, `gc_session_from_local_auth`, `gc_auth_session_ok`, `gc_grok_prompt_hello`, `gc_session_status_word`, `gc_session_is_valid`, `gc_sync_skip_if_logged_in`, `gc_check_session`, `gc_backup`, `gc_sync_auth`, `gc_sync_auth_from_remote`, `gc_sync_auth_to_remote`, `gc_sync_to_remote`, `gc_ssh_cmd`, `gc_preferred_remote_load`, `gc_preferred_remote_save` |
+| Handlers | `gc_session_uses_local_auth`, `gc_session_from_local_auth`, `gc_auth_session_ok`, `gc_grok_prompt_hello`, `gc_session_status_word`, `gc_session_is_valid`, `gc_sync_skip_if_logged_in`, `gc_check_session`, `gc_backup`, `gc_sync_auth`, `gc_sync_auth_from_remote`, `gc_sync_auth_to_remote`, `gc_sync_to_remote`, `gc_ssh_cmd`, `gc_preferred_remote_load`, `gc_preferred_remote_save`, `gc_sync_host_pick`, `gc_sync_hosts_remember` |
 | Menu session cache | `GC_SESSION_STATUS_CACHE` set by `app_default_print_menu` (`valid` / `timeout` / `invalid` / `missing`); sync verbs reuse it in the same process |
 | PRoot/Termux session | local `auth.json` cookies; no live `grok -p hello` |
 | Live probe | `grok -p hello` on non-PRoot hosts (stdin closed; always bounded; GNU `timeout -k` when it works; else POSIX watchdog; `HOME` + `GROK_HOME` pinned to invoking grok home). Code **protected** for future use |
@@ -174,6 +174,7 @@ grok-cli --json sync-to-remote 1 host.example.com operator
 | Remote pull | `scp -o BatchMode=yes`; `GROK_CLI_SCP` / `GROK_CLI_REMOTE_ROOT` for tests |
 | Remote push | `ssh` + `scp` BatchMode onto remote `~/.grok`; `GROK_CLI_SSH` / `GROK_CLI_SCP` for tests; remote `auth.json` mode `0600`. `sync-to-remote` uses the same transport for every `auth.*` file and does not save `preferred-remote` |
 | Preferred remote | Persistence leaf `${HOME}/.local/${APP_NAME}/preferred-remote` (helpers `gc_preferred_remote_load` / `gc_preferred_remote_save`) |
+| Sync hosts | Persistence leaf `${HOME}/.local/${APP_NAME}/sync-hosts` (mode `0600`). TTY host question law is `requirement-hosts-number-lists` |
 | Default grok home | `~/.grok` |
 | Default store | `/var/grok-cli` |
 | Elevated grant | `NOPASSWD: /usr/local/bin/grok-cli backup` |
@@ -238,6 +239,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 14. Run live `grok -p hello` for login checking when `proot` is on PATH or the host is Termux. That class **MUST** use local auth cookies.  
 15. Skip `sync-auth-to-remote` because this login is already logged in, list `sync-auth-to-remote` on any numbered menu, write the remote `/var/grok-cli` store, or leave remote `auth.json` without mode `0600`.  
 16. Skip `sync-to-remote` because this login is already logged in, omit auth **17**, prompt under `--json` or `--quiet`, skip the `~/.grok` check, write `preferred-remote` from this verb, sudo the copy, or leave a remote `auth.*` file without mode `0600`.  
+17. Replace the TTY host question on `sync-auth-from-remote`, `sync-auth-to-remote`, or `sync-to-remote` with a prompt that hides the hosts number list, refuse a valid host that is not on that list, or store a duplicate line in `sync-hosts`.  
 
 
 ## 5. Acceptance criteria
@@ -259,10 +261,11 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | AC-12 | grok `-p hello` stdout/stderr is not printed (no token leak) |
 | AC-13 | Elevated backup (`uid 0` + `SUDO_USER`) probe uses invoking grok home, not `/root/.grok` (TP-GROK-CLI-39) |
 | AC-14 | When the passwordless grant already ran and the child failed, Next is `grok login` then backup — **MUST NOT** `generate-sudoer-request` (TP-GROK-CLI-40) |
-| AC-15 | Successful `sync-auth-from-remote` saves SPEC to persistence `preferred-remote`; TTY prompt shows stored SPEC at the end of the prompt; Enter uses that default (TP-GROK-CLI-41) |
+| AC-15 | Successful `sync-auth-from-remote` saves SPEC to persistence `preferred-remote`; TTY chooser shows stored SPEC at the end of `Choose a number, or type a host`; Enter uses that default (TP-GROK-CLI-41) |
 | AC-16 | Valid live session → `sync-auth` and `sync-auth-from-remote` do not copy; print **`No sync-auth for logged-in environment.`**; exit 0 (TP-GROK-CLI-42 · TP-GROK-CLI-43) |
 | AC-18 | `sync-auth-to-remote` copies local `auth.json` to remote `~/.grok` (mode 0600 via ssh chmod); no sudo; no real SSH in Core tests; a valid session still pushes (TP-GROK-CLI-50) |
 | AC-19 | `sync-to-remote` checks `~/.grok` before any prompt, copies `auth.*` to each named login’s `~/.grok` at mode 0600, does not prompt under `--json`, does not skip when the session is valid, does not write `preferred-remote`, and is auth **17** (TP-GROK-CLI-51 · TP-CLI-13 · TP-CLI-17 · TP-CLI-19 · TP-CLI-20) |
+| AC-20 | TTY sync verbs show the hosts number list (OS hosts file, ssh config, and sync history, no duplicate). A row number selects that host. Row **0** or other text accepts a host outside the list. A successful sync stores that host once in `sync-hosts` mode 0600. `sync-to-remote` still does not write `preferred-remote` (TP-GROK-CLI-52 · TP-GROK-CLI-34 · TP-GROK-CLI-41) |
 
 ---
 
@@ -278,6 +281,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | `docs/requirements/requirement-grok-setup.md` | Peer `grok` installer (`setup`) before login |
 | `docs/requirements/requirement-shell-termux-coding.md` | Termux host writing for the probe exec |
 | `docs/requirements/requirement-shell-cli-default-interaction.md` | Menu **logged in** / **timeout** / **logged out** uses this probe |
+| `docs/requirements/requirement-hosts-number-lists.md` | TTY host question and `sync-hosts` |
 | `./src/grok-cli` | Implementation |
 
 ---
@@ -306,6 +310,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | 2026-10-10 | Active (1.10.2) | Grok-auth **11** `backup` when logged in; **12** `sync-auth-from-remote` and **13** `sync-auth` when logged out; `sync-auth-to-remote` is not a numbered row (`requirement-shell-cli-default-interaction` 2.25.0) |
 | 2026-10-10 | Active (1.10.3) | Logged-out not-available line follows default-interaction **2.26.0** (`backup` only) |
 | 2026-11-17 | Active (1.11.0) | `sync-to-remote` asks for a host and user list and copies `auth.*` onto each remote `~/.grok`; auth **17** always; `--json` does not prompt; does not write `preferred-remote` (default-interaction **2.28.0**) |
+| 2026-11-24 | Active (1.12.0) | TTY host question follows `requirement-hosts-number-lists`; successful sync remembers the host in `sync-hosts`; `sync-to-remote` still does not write `preferred-remote` |
 
 ---
 
@@ -324,6 +329,7 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 | **TP-GROK-CLI-43** | `tests/test_domain_grok_cli.sh` | have (`sync-auth-from-remote` skip when session valid; no scp) |
 | **TP-GROK-CLI-50** | `tests/test_domain_grok_cli.sh` | have (`sync-auth-to-remote` fake ssh+scp; remote `~/.grok`; still pushes when logged in) |
 | **TP-GROK-CLI-51** | `tests/test_domain_grok_cli.sh` | have (`sync-to-remote` numbered host/user list; `~/.grok` check before prompt; fake ssh+scp; still pushes when logged in; JSON type `sync-to-remote`; preferred-remote unchanged) |
+| **TP-GROK-CLI-52** | `tests/test_domain_grok_cli.sh` | have (hosts number list from the OS hosts file, ssh config, and sync history; row 0 and a typed host; `sync-hosts` stores once) |
 | **TP-GROK-CLI-44** | `tests/test_domain_grok_cli.sh` | have (SIGTERM-ignoring grok fail-closes as **timed out**, not “not logged in”; GNU `timeout -k`; no freeze) |
 | **TP-GROK-CLI-45** | `tests/test_domain_grok_cli.sh` | have (same hang without GNU `timeout -k`; POSIX watchdog; timed out not “not logged in”) |
 | **TP-CLI-06**, **TP-CLI-17** | `tests/test_cli.sh` | have (about session; menu logged in / timeout / logged out uses probe) |
@@ -335,6 +341,6 @@ Detect: Termux — `uname` contains Android, or `PREFIX` / `TERMUX_VERSION` is s
 **Matrix:** `reviews/requirement-test-matrix.md`  
 **Map:** `reviews/test-plan.md`.
 
-**Last Updated**: 2026-11-17 (1.11.0 — `sync-to-remote` and auth **17**. 1.10.3 followed default-interaction **2.26.0**.)  
+**Last Updated**: 2026-11-24 (1.12.0 — TTY host question is the hosts number list. 1.11.0 added `sync-to-remote` and auth **17**.)  
 **Owner**: project maintainers  
 **Alignment**: Registry `docs/requirements/index.md`; **CIAO** (https://github.com/cloudgen/ciao); CIAO-Lite (https://github.com/cloudgen/ciao-lite).

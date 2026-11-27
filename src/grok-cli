@@ -46,7 +46,7 @@
 # Single-file ship unit under src/; local install to ~/.local/bin.
 #
 # APP NAME: hard-assign APP_NAME="grok-cli"
-# VERSION: hard-assign VERSION="1.8.50"
+# VERSION: hard-assign VERSION="1.8.52"
 #
 # =============================================================================
 set -u  # Treat unset variables as error (defensive)
@@ -62,7 +62,7 @@ APP_NAME="grok-cli"
 : "${SHORT_DESCRIPTION:=${APP_DESC}}"
 : "${DESCRIPTION:=POSIX /bin/sh CLI: install, uninstall, where-is-me, version, about, help, menu, version-check, self-update, self-uninstall, setup, update-grok, reinstall, run, check-session, backup, sync-auth, sync-auth-from-remote, sync-auth-to-remote, sync-to-remote, add-crontab, print-sudoers, print-sudoers-install-script, remove-project-sudoers, generate-sudoer-request, submit-sudoer-request, rc-test.}"
 # Product version SSOT (semver). Extractors use: grep '^VERSION="'
-VERSION="1.8.50"
+VERSION="1.8.52"
 : "${VERSION:=1.8.43}"
 APP_VERSION="${VERSION}"
 # Repository identity SSOT (git host owner/repo for project-repository alignment).
@@ -5941,6 +5941,674 @@ gc_preferred_remote_save() {
 }
 
 # =============================================================================
+# gc_os_hosts_path() / gc_sync_ssh_config_path() / gc_sync_hosts_path()
+# =============================================================================
+#
+# GENERAL PURPOSE:
+# OS hosts file for this computer, this login's ssh client config, and the
+# persistence leaf that remembers hosts used by sync verbs.
+#
+# ALIGNMENT:
+# - requirement-hosts-number-lists.md
+# - requirement-shell-cli-storage.md
+#
+# Last updated: 2026-11-24
+# =============================================================================
+gc_os_hosts_path() {
+    if [ -n "${GROK_CLI_HOSTS_FILE:-}" ]; then
+        printf '%s' "${GROK_CLI_HOSTS_FILE}"
+        return 0
+    fi
+    _oh_win=0
+    if [ -n "${MSYSTEM:-}" ]; then
+        _oh_win=1
+    fi
+    _oh_sys=$(util_uname -s 2>/dev/null || true)
+    case "${_oh_sys}" in
+        MINGW*|MSYS*|CYGWIN*) _oh_win=1 ;;
+    esac
+    if [ "${OS:-}" = "Windows_NT" ]; then
+        _oh_win=1
+    fi
+    if [ "${_oh_win}" -eq 1 ]; then
+        if [ -r /etc/hosts ]; then
+            printf '%s' "/etc/hosts"
+            unset _oh_win _oh_sys
+            return 0
+        fi
+        _oh_root="${SYSTEMROOT:-${WINDIR:-}}"
+        if [ -n "${_oh_root}" ]; then
+            case "${_oh_root}" in
+                [A-Za-z]:*)
+                    _oh_drive=$(printf '%s' "${_oh_root}" | tr '[:upper:]' '[:lower:]')
+                    _oh_drive=${_oh_drive%%:*}
+                    _oh_tail=${_oh_root#?:}
+                    _oh_tail=$(printf '%s' "${_oh_tail}" | tr '\\' '/')
+                    _oh_try="/${_oh_drive}${_oh_tail}/System32/drivers/etc/hosts"
+                    if [ -r "${_oh_try}" ]; then
+                        printf '%s' "${_oh_try}"
+                        unset _oh_win _oh_sys _oh_root _oh_drive _oh_tail _oh_try
+                        return 0
+                    fi
+                    unset _oh_drive _oh_tail _oh_try
+                    ;;
+            esac
+            printf '%s' "${_oh_root}/System32/drivers/etc/hosts"
+            unset _oh_win _oh_sys _oh_root
+            return 0
+        fi
+        unset _oh_root
+    fi
+    printf '%s' "/etc/hosts"
+    unset _oh_win _oh_sys
+}
+
+gc_sync_ssh_config_path() {
+    if [ -n "${GROK_CLI_SSH_CONFIG:-}" ]; then
+        printf '%s' "${GROK_CLI_SSH_CONFIG}"
+        return 0
+    fi
+    printf '%s' "${HOME}/.ssh/config"
+}
+
+gc_sync_hosts_path() {
+    : "${APP_NAME:=grok-cli}"
+    if [ -z "${PERSISTENT_STORAGE_DIR:-}" ]; then
+        PERSISTENT_STORAGE_DIR=$(util_resolve_persistent_storage)
+        export PERSISTENT_STORAGE_DIR
+    fi
+    printf '%s' "${PERSISTENT_STORAGE_DIR}/sync-hosts"
+}
+
+# =============================================================================
+# gc_sync_host_is_loopback() / gc_sync_host_trim_line() / gc_sync_host_add()
+# =============================================================================
+#
+# GENERAL PURPOSE:
+# Drop loopback names and addresses. Trim one hosts-file or config line.
+# Append a host to the in-memory numbered list once (case-insensitive).
+#
+# ALIGNMENT:
+# - requirement-hosts-number-lists.md
+#
+# Last updated: 2026-11-27
+# =============================================================================
+gc_sync_host_is_loopback() {
+    _lb=$(printf '%s' "${1-}" | tr '[:upper:]' '[:lower:]')
+    case "${_lb}" in
+        localhost|localhost.localdomain|broadcasthost|ip6-localhost|ip6-loopback|ip6-allnodes|ip6-allrouters)
+            unset _lb
+            return 0
+            ;;
+    esac
+    if gc_host_is_ipv4 "${_lb}"; then
+        case "${_lb}" in
+            127.*|0.0.0.0|255.255.255.255)
+                unset _lb
+                return 0
+                ;;
+        esac
+    fi
+    unset _lb
+    return 1
+}
+
+gc_sync_host_trim_line() {
+    # Fork-free. A hosts block list is tens of thousands of lines; a tr
+    # pipeline per line does not finish before the TTY prompt is abandoned.
+    if [ -z "${GC_SYNC_CR+x}" ]; then
+        GC_SYNC_CR=$(printf '\r')
+        GC_SYNC_TAB=$(printf '\t')
+    fi
+    _tl="${1-}"
+    _tl=${_tl%"${GC_SYNC_CR}"}
+    while :; do
+        case "${_tl}" in
+            *"${GC_SYNC_TAB}"*)
+                _head=${_tl%%"$GC_SYNC_TAB"*}
+                _tail=${_tl#*"$GC_SYNC_TAB"}
+                _tl="${_head} ${_tail}"
+                ;;
+            *)
+                break
+                ;;
+        esac
+    done
+    _tl=${_tl%%#*}
+    while :; do
+        case "${_tl}" in
+            ' '*) _tl=${_tl# } ;;
+            *) break ;;
+        esac
+    done
+    while :; do
+        case "${_tl}" in
+            *' ') _tl=${_tl% } ;;
+            *) break ;;
+        esac
+    done
+    GC_SYNC_TRIM="${_tl}"
+    unset _tl _head _tail
+}
+
+gc_sync_host_add() {
+    _add="${1-}"
+    gc_sync_host_trim_line "${_add}"
+    _add="${GC_SYNC_TRIM}"
+    if ! gc_sync_to_host_ok "${_add}"; then
+        unset _add
+        return 0
+    fi
+    if gc_sync_host_is_loopback "${_add}"; then
+        unset _add
+        return 0
+    fi
+    : "${GC_SYNC_HOST_KEYS:= }"
+    : "${GC_SYNC_HOST_COUNT:=0}"
+    : "${GC_SYNC_HOST_LIST:=}"
+    _add_key=$(printf '%s' "${_add}" | tr '[:upper:]' '[:lower:]')
+    case "${GC_SYNC_HOST_KEYS}" in
+        *" ${_add_key} "*)
+            unset _add _add_key
+            return 0
+            ;;
+    esac
+    GC_SYNC_HOST_KEYS="${GC_SYNC_HOST_KEYS}${_add_key} "
+    if [ -z "${GC_SYNC_HOST_LIST}" ]; then
+        GC_SYNC_HOST_LIST="${_add}"
+    else
+        GC_SYNC_HOST_LIST="${GC_SYNC_HOST_LIST}
+${_add}"
+    fi
+    GC_SYNC_HOST_COUNT=$((GC_SYNC_HOST_COUNT + 1))
+    unset _add _add_key
+}
+
+# =============================================================================
+# gc_sync_host_list_build() - OS hosts file, ssh config, then sync history
+# =============================================================================
+#
+# GENERAL PURPOSE:
+# Fill GC_SYNC_HOST_LIST in source order, one host per line, no duplicates.
+# A hosts line is an address then names. Loopback and any line whose first
+# token is not an IPv4 address (IPv6, a block list of 0.0.0.0 name) contribute
+# no rows. The hosts-file part stops at 64 rows so a huge file cannot stall
+# the prompt. Does not follow ssh Include. A Host pattern with * or ? is not
+# a row. HostName under a wildcard-only Host is not a row.
+#
+# ALIGNMENT:
+# - requirement-hosts-number-lists.md
+#
+# Last updated: 2026-11-27
+# =============================================================================
+gc_sync_hosts_from_os_file() {
+    _osf=$(gc_os_hosts_path)
+    if [ ! -r "${_osf}" ]; then
+        unset _osf
+        return 0
+    fi
+    if [ -z "${GC_SYNC_CR+x}" ]; then
+        GC_SYNC_CR=$(printf '\r')
+        GC_SYNC_TAB=$(printf '\t')
+    fi
+    # One awk pass drops loopback and block-list lines and stops at 64
+    # computer lines. A per-line filter is not used. No awk: the shell
+    # loop below does the same, with a fast skip for 0.0.0.0 / 127. lines.
+    _os_src="${_osf}"
+    _os_filt=""
+    _os_awk=$(command -v awk 2>/dev/null || true)
+    if [ -n "${_os_awk}" ]; then
+        _os_filt=$(util_mktemp hostsf)
+        if [ -n "${_os_filt}" ] && "${_os_awk}" '
+BEGIN { kept = 0 }
+{
+    line = $0
+    sub(/\r$/, "", line)
+    sub(/#.*/, "", line)
+    gsub(/\t/, " ", line)
+    sub(/^ +/, "", line)
+    sub(/ +$/, "", line)
+    if (line == "") next
+    n = split(line, f, / +/)
+    if (n < 1) next
+    addr = f[1]
+    if (index(addr, ":") > 0) next
+    if (addr == "0.0.0.0" || addr == "255.255.255.255") next
+    if (addr ~ /^127\./) next
+    if (addr !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) next
+    print line
+    kept++
+    if (kept >= 64) exit
+}
+' "${_osf}" > "${_os_filt}" 2>/dev/null; then
+            _os_src="${_os_filt}"
+        fi
+    fi
+    while IFS= read -r _os_line || [ -n "${_os_line}" ]; do
+        # Block-list lines are the common huge file. Match them here so the
+        # trim helper is not called once per line.
+        case "${_os_line}" in
+            ''|'#'*) continue ;;
+            '0.0.0.0 '*|"0.0.0.0${GC_SYNC_TAB}"*) continue ;;
+            '255.255.255.255 '*|"255.255.255.255${GC_SYNC_TAB}"*) continue ;;
+            '127.'*|'::'*) continue ;;
+        esac
+        gc_sync_host_trim_line "${_os_line}"
+        _os_rest="${GC_SYNC_TRIM}"
+        [ -n "${_os_rest}" ] || continue
+        _os_addr=${_os_rest%% *}
+        case "${_os_rest}" in
+            *' '*) _os_rest=${_os_rest#* } ;;
+            *) _os_rest="" ;;
+        esac
+        # Names on a loopback or non-IPv4 line are not computers to sync with.
+        case "${_os_addr}" in
+            *:*) continue ;;
+            127.*|0.0.0.0|255.255.255.255) continue ;;
+            localhost|localhost.localdomain|broadcasthost|ip6-localhost|ip6-loopback|ip6-allnodes|ip6-allrouters)
+                continue
+                ;;
+        esac
+        if ! gc_host_is_ipv4 "${_os_addr}"; then
+            continue
+        fi
+        gc_sync_host_add "${_os_addr}"
+        if [ "${GC_SYNC_HOST_COUNT}" -ge 64 ]; then
+            break
+        fi
+        while [ -n "${_os_rest}" ]; do
+            case "${_os_rest}" in
+                ' '*) _os_rest=${_os_rest# }; continue ;;
+            esac
+            _os_tok=${_os_rest%% *}
+            case "${_os_rest}" in
+                *' '*) _os_rest=${_os_rest#* } ;;
+                *) _os_rest="" ;;
+            esac
+            gc_sync_host_add "${_os_tok}"
+            if [ "${GC_SYNC_HOST_COUNT}" -ge 64 ]; then
+                break 2
+            fi
+        done
+    done < "${_os_src}"
+    if [ -n "${_os_filt}" ]; then
+        rm -f "${_os_filt}"
+    fi
+    unset _osf _os_src _os_filt _os_awk _os_line _os_rest _os_tok _os_addr
+}
+
+gc_sync_hosts_from_ssh_config() {
+    _scf=$(gc_sync_ssh_config_path)
+    if [ ! -r "${_scf}" ]; then
+        unset _scf
+        return 0
+    fi
+    _ssh_concrete=0
+    while IFS= read -r _sc_line || [ -n "${_sc_line}" ]; do
+        gc_sync_host_trim_line "${_sc_line}"
+        _sc_line="${GC_SYNC_TRIM}"
+        [ -n "${_sc_line}" ] || continue
+        _sc_first=${_sc_line%% *}
+        _sc_rest=""
+        case "${_sc_line}" in
+            *' '*) _sc_rest=${_sc_line#* } ;;
+        esac
+        case "${_sc_first}" in
+            *=*)
+                _sc_key=$(printf '%s' "${_sc_first%%=*}" | tr '[:upper:]' '[:lower:]')
+                _sc_eq=${_sc_first#*=}
+                if [ -n "${_sc_eq}" ]; then
+                    if [ -n "${_sc_rest}" ]; then
+                        _sc_rest="${_sc_eq} ${_sc_rest}"
+                    else
+                        _sc_rest="${_sc_eq}"
+                    fi
+                fi
+                ;;
+            *)
+                _sc_key=$(printf '%s' "${_sc_first}" | tr '[:upper:]' '[:lower:]')
+                ;;
+        esac
+        case "${_sc_key}" in
+            match)
+                _ssh_concrete=0
+                ;;
+            host)
+                _ssh_concrete=0
+                _sc_walk="${_sc_rest}"
+                while [ -n "${_sc_walk}" ]; do
+                    case "${_sc_walk}" in
+                        ' '*) _sc_walk=${_sc_walk# }; continue ;;
+                    esac
+                    _sc_tok=${_sc_walk%% *}
+                    case "${_sc_walk}" in
+                        *' '*) _sc_walk=${_sc_walk#* } ;;
+                        *) _sc_walk="" ;;
+                    esac
+                    case "${_sc_tok}" in
+                        *'*'*|*'?'*) continue ;;
+                        '') continue ;;
+                    esac
+                    _ssh_before=${GC_SYNC_HOST_COUNT}
+                    gc_sync_host_add "${_sc_tok}"
+                    if [ "${GC_SYNC_HOST_COUNT}" -gt "${_ssh_before}" ]; then
+                        _ssh_concrete=1
+                    elif gc_sync_to_host_ok "${_sc_tok}"; then
+                        _ssh_concrete=1
+                    fi
+                done
+                ;;
+            hostname)
+                if [ "${_ssh_concrete}" -eq 1 ]; then
+                    _sc_tok=${_sc_rest%% *}
+                    gc_sync_host_add "${_sc_tok}"
+                fi
+                ;;
+        esac
+    done < "${_scf}"
+    unset _scf _ssh_concrete _sc_line _sc_first _sc_rest _sc_key _sc_eq
+    unset _sc_walk _sc_tok _ssh_before
+}
+
+gc_sync_hosts_from_history_file() {
+    _hsf=$(gc_sync_hosts_path)
+    if [ ! -f "${_hsf}" ]; then
+        unset _hsf
+        return 0
+    fi
+    while IFS= read -r _hs_line || [ -n "${_hs_line}" ]; do
+        gc_sync_host_add "${_hs_line}"
+    done < "${_hsf}"
+    unset _hsf _hs_line
+}
+
+gc_sync_host_list_build() {
+    GC_SYNC_HOST_LIST=""
+    GC_SYNC_HOST_KEYS=" "
+    GC_SYNC_HOST_COUNT=0
+    gc_sync_hosts_from_os_file
+    gc_sync_hosts_from_ssh_config
+    gc_sync_hosts_from_history_file
+    _pref_one=$(gc_preferred_remote_load)
+    if [ -n "${_pref_one}" ] && gc_parse_remote_spec "${_pref_one}"; then
+        _pref_host="${GC_REMOTE_HOST}"
+        GC_REMOTE_USER=""
+        GC_REMOTE_HOST=""
+        gc_sync_host_add "${_pref_host}"
+        unset _pref_host
+    fi
+    unset _pref_one
+}
+
+# =============================================================================
+# gc_sync_hosts_remember() - append one host to persistence, no duplicate
+# =============================================================================
+#
+# GENERAL PURPOSE:
+# After a sync verb succeeds, store that host in sync-hosts (mode 0600).
+# Existing lines stay in order. A repeat (any letter case) is not a second line.
+# Invalid lines already in the file are dropped.
+#
+# ALIGNMENT:
+# - requirement-hosts-number-lists.md
+# - requirement-shell-cli-storage.md
+#
+# Last updated: 2026-11-24
+# =============================================================================
+gc_sync_hosts_remember() {
+    _mem="${1-}"
+    if ! gc_sync_to_host_ok "${_mem}"; then
+        unset _mem
+        return 0
+    fi
+    if gc_sync_host_is_loopback "${_mem}"; then
+        unset _mem
+        return 0
+    fi
+    if [ -z "${PERSISTENT_STORAGE_DIR:-}" ]; then
+        PERSISTENT_STORAGE_DIR=$(util_resolve_persistent_storage)
+        export PERSISTENT_STORAGE_DIR
+    fi
+    mkdir -p "${PERSISTENT_STORAGE_DIR}" || {
+        unset _mem
+        return 1
+    }
+    _mem_path="${PERSISTENT_STORAGE_DIR}/sync-hosts"
+    GC_SYNC_HOST_LIST=""
+    GC_SYNC_HOST_KEYS=" "
+    GC_SYNC_HOST_COUNT=0
+    if [ -f "${_mem_path}" ]; then
+        while IFS= read -r _mem_line || [ -n "${_mem_line}" ]; do
+            gc_sync_host_add "${_mem_line}"
+        done < "${_mem_path}"
+    fi
+    gc_sync_host_add "${_mem}"
+    _mem_tmp=$(util_mktemp synchosts)
+    if [ -n "${GC_SYNC_HOST_LIST}" ]; then
+        printf '%s\n' "${GC_SYNC_HOST_LIST}" > "${_mem_tmp}" || {
+            rm -f "${_mem_tmp}"
+            unset _mem _mem_path _mem_tmp _mem_line
+            return 1
+        }
+    else
+        : > "${_mem_tmp}" || {
+            rm -f "${_mem_tmp}"
+            unset _mem _mem_path _mem_tmp
+            return 1
+        }
+    fi
+    mv "${_mem_tmp}" "${_mem_path}" || {
+        rm -f "${_mem_tmp}"
+        unset _mem _mem_path _mem_tmp
+        return 1
+    }
+    chmod 0600 "${_mem_path}" 2>/dev/null || true
+    unset _mem _mem_path _mem_tmp _mem_line
+    return 0
+}
+
+# =============================================================================
+# gc_sync_host_pick() - numbered hosts, or a host typed outside the list
+# =============================================================================
+#
+# GENERAL PURPOSE:
+# On a TTY, print the hosts number list and row 0 (enter a host). A number
+# selects that row. Any other text that is a host (or, in spec mode, a
+# remote SPEC) is accepted even when it is not on the list. Empty Enter
+# uses the default SPEC when one was passed. The read stays in this shell.
+#
+# Sets GC_SYNC_HOST_PICK (host only) and GC_SYNC_SPEC_PICK (host or SPEC).
+# MUST NOT be called from command substitution.
+#
+# ALIGNMENT:
+# - requirement-hosts-number-lists.md
+# - requirement-grok-auth-backup.md
+# - requirement-shell-script-coding.md
+#
+# Last updated: 2026-11-24
+# =============================================================================
+gc_sync_host_missing_die() {
+    : "${APP_NAME:=grok-cli}"
+    case "${1-}" in
+        sync-to-remote)
+            out_die "Cannot sync-to-remote: missing number, remote host, and remote user. Next: ${APP_NAME} sync-to-remote N HOST USER"
+            ;;
+        sync-auth-to-remote)
+            out_die "Cannot sync-auth-to-remote: missing remote. Next: ${APP_NAME} sync-auth-to-remote USER@HOST"
+            ;;
+        *)
+            out_die "Cannot sync-auth-from-remote: missing remote. Next: ${APP_NAME} sync-auth-from-remote USER@HOST"
+            ;;
+    esac
+}
+
+gc_sync_host_accept_typed() {
+    _typed="${1-}"
+    _mode="${2-}"
+    if [ "${_mode}" = "spec" ]; then
+        if gc_parse_remote_spec "${_typed}"; then
+            GC_SYNC_HOST_PICK="${GC_REMOTE_HOST}"
+            GC_SYNC_SPEC_PICK="${_typed}"
+            unset _typed _mode
+            return 0
+        fi
+        unset _typed _mode
+        return 1
+    fi
+    if gc_sync_to_host_ok "${_typed}"; then
+        GC_SYNC_HOST_PICK="${_typed}"
+        GC_SYNC_SPEC_PICK="${_typed}"
+        unset _typed _mode
+        return 0
+    fi
+    unset _typed _mode
+    return 1
+}
+
+gc_sync_host_line_n() {
+    _ln_n="${1-}"
+    _ln_i=0
+    GC_SYNC_HOST_LINE=""
+    while IFS= read -r _ln_one || [ -n "${_ln_one}" ]; do
+        [ -n "${_ln_one}" ] || continue
+        _ln_i=$((_ln_i + 1))
+        if [ "${_ln_i}" -eq "${_ln_n}" ]; then
+            GC_SYNC_HOST_LINE="${_ln_one}"
+            unset _ln_n _ln_i _ln_one
+            return 0
+        fi
+    done <<EOF
+${GC_SYNC_HOST_LIST}
+EOF
+    unset _ln_n _ln_i _ln_one
+    return 1
+}
+
+gc_sync_host_pick() {
+    : "${APP_NAME:=grok-cli}"
+    : "${JSON:=0}"
+    : "${TTY:=0}"
+    _hp_verb="${1-}"
+    _hp_label="${2-}"
+    _hp_default="${3-}"
+    _hp_mode="${4:-host}"
+    GC_SYNC_HOST_PICK=""
+    GC_SYNC_SPEC_PICK=""
+    if [ "${JSON}" -eq 1 ] || [ "${QUIET:-0}" -eq 1 ] || [ "${TTY:-0}" -ne 1 ]; then
+        if [ -n "${_hp_default}" ] && gc_sync_host_accept_typed "${_hp_default}" "${_hp_mode}"; then
+            unset _hp_verb _hp_label _hp_default _hp_mode
+            return 0
+        fi
+        unset _hp_verb _hp_label _hp_default _hp_mode
+        return 1
+    fi
+    gc_sync_host_list_build
+    if [ -n "${_hp_label}" ]; then
+        out_info "${_hp_label}"
+    fi
+    while true; do
+        _hp_i=0
+        if [ -n "${GC_SYNC_HOST_LIST}" ]; then
+            while IFS= read -r _hp_one || [ -n "${_hp_one}" ]; do
+                [ -n "${_hp_one}" ] || continue
+                _hp_i=$((_hp_i + 1))
+                out_plain "${_hp_i}. ${_hp_one}"
+            done <<EOF
+${GC_SYNC_HOST_LIST}
+EOF
+        fi
+        out_plain "0. Enter a host"
+        if [ -n "${_hp_default}" ]; then
+            out_msg_n "Choose a number, or type a host [${_hp_default}]: "
+        else
+            out_msg_n "Choose a number, or type a host: "
+        fi
+        _hp_choice=""
+        _hp_eof=0
+        read -r _hp_choice || _hp_eof=1
+        gc_sync_host_trim_line "${_hp_choice}"
+        _hp_choice="${GC_SYNC_TRIM}"
+        if [ "${_hp_eof}" -eq 1 ] && [ -z "${_hp_choice}" ]; then
+            if [ -n "${_hp_default}" ] && gc_sync_host_accept_typed "${_hp_default}" "${_hp_mode}"; then
+                unset _hp_verb _hp_label _hp_default _hp_mode _hp_i _hp_one _hp_choice _hp_eof _hp_typed
+                return 0
+            fi
+            gc_sync_host_missing_die "${_hp_verb}"
+        fi
+        if [ -z "${_hp_choice}" ]; then
+            if [ -n "${_hp_default}" ] && gc_sync_host_accept_typed "${_hp_default}" "${_hp_mode}"; then
+                unset _hp_verb _hp_label _hp_default _hp_mode _hp_i _hp_one _hp_choice _hp_eof _hp_typed
+                return 0
+            fi
+            out_warn "Enter a number from the list, or type a host."
+            continue
+        fi
+        case "${_hp_choice}" in
+            0)
+                if [ "${_hp_mode}" = "spec" ]; then
+                    if [ -n "${_hp_default}" ]; then
+                        out_msg_n "Remote (user@host, IPv4, domain, or user@domain) [${_hp_default}]: "
+                    else
+                        out_msg_n "Remote (user@host, IPv4, domain, or user@domain): "
+                    fi
+                else
+                    out_msg_n "Remote host (IPv4 or domain): "
+                fi
+                _hp_typed=""
+                _hp_eof=0
+                read -r _hp_typed || _hp_eof=1
+                gc_sync_host_trim_line "${_hp_typed}"
+                _hp_typed="${GC_SYNC_TRIM}"
+                if [ -z "${_hp_typed}" ] && [ -n "${_hp_default}" ]; then
+                    _hp_typed="${_hp_default}"
+                fi
+                if [ "${_hp_eof}" -eq 1 ] && [ -z "${_hp_typed}" ]; then
+                    gc_sync_host_missing_die "${_hp_verb}"
+                fi
+                if [ -z "${_hp_typed}" ]; then
+                    out_warn "Enter a host (IPv4 or domain)."
+                    continue
+                fi
+                if gc_sync_host_accept_typed "${_hp_typed}" "${_hp_mode}"; then
+                    unset _hp_verb _hp_label _hp_default _hp_mode _hp_i _hp_one _hp_choice _hp_eof _hp_typed
+                    return 0
+                fi
+                out_warn "Host '${_hp_typed}' is not an IPv4 or domain."
+                continue
+                ;;
+            *[!0-9]*)
+                if gc_sync_host_accept_typed "${_hp_choice}" "${_hp_mode}"; then
+                    unset _hp_verb _hp_label _hp_default _hp_mode _hp_i _hp_one _hp_choice _hp_eof _hp_typed
+                    return 0
+                fi
+                if [ "${_hp_mode}" = "spec" ]; then
+                    out_warn "Host '${_hp_choice}' is not user@host, IPv4, domain, or user@domain."
+                else
+                    out_warn "Host '${_hp_choice}' is not an IPv4 or domain."
+                fi
+                continue
+                ;;
+            0*)
+                out_warn "Unknown host choice '${_hp_choice}'. Choose a number from the list, or type a host."
+                continue
+                ;;
+            *)
+                if [ "${_hp_choice}" -ge 1 ] && [ "${_hp_choice}" -le "${GC_SYNC_HOST_COUNT}" ]; then
+                    if gc_sync_host_line_n "${_hp_choice}"; then
+                        GC_SYNC_HOST_PICK="${GC_SYNC_HOST_LINE}"
+                        GC_SYNC_SPEC_PICK="${GC_SYNC_HOST_LINE}"
+                        unset _hp_verb _hp_label _hp_default _hp_mode _hp_i _hp_one _hp_choice _hp_eof _hp_typed
+                        return 0
+                    fi
+                fi
+                out_warn "Unknown host choice '${_hp_choice}'. Choose a number from the list, or type a host."
+                continue
+                ;;
+        esac
+    done
+}
+
+# =============================================================================
 # gc_sync_auth_from_remote() - Type 0: scp remote store auth.* into ~/.grok
 # =============================================================================
 #
@@ -5949,14 +6617,16 @@ gc_preferred_remote_save() {
 # into this login's grok home. SPEC is user@host, host IPv4, domain-name, or
 # user@domain-name. Uses scp in BatchMode (no password hang). MUST NOT sudo.
 # Dest auth.json mode 0600. Tests inject GROK_CLI_SCP. Preferred SPEC is
-# loaded/saved under persistence preferred-remote.
+# loaded/saved under persistence preferred-remote. The TTY host question
+# is the hosts number list. A successful pull also remembers the host.
 #
 # ALIGNMENT:
 # - requirement-grok-auth-backup.md
+# - requirement-hosts-number-lists.md
 # - requirement-shell-cli-storage.md
 # - requirement-operator-readable-error.md
 #
-# Last updated: 2026-09-07
+# Last updated: 2026-11-24
 # =============================================================================
 gc_sync_auth_from_remote() {
     : "${APP_NAME:=grok-cli}"
@@ -5970,10 +6640,10 @@ gc_sync_auth_from_remote() {
     fi
 
     _spec="${1-}"
-    if [ -z "${_spec}" ] && [ "${TTY}" -eq 1 ] && [ "${JSON}" -ne 1 ]; then
+    if [ -z "${_spec}" ] && [ "${TTY}" -eq 1 ] && [ "${JSON}" -ne 1 ] && [ "${QUIET:-0}" -ne 1 ]; then
         _pref=$(gc_preferred_remote_load)
-        prompt_ask "Remote (user@host, IPv4, domain, or user@domain)" "${_pref}"
-        _spec="${PROMPT_ASK_VALUE}"
+        gc_sync_host_pick "sync-auth-from-remote" "" "${_pref}" "spec"
+        _spec="${GC_SYNC_SPEC_PICK}"
     fi
     if [ -z "${_spec}" ]; then
         out_die "Cannot sync-auth-from-remote: missing remote. Next: ${APP_NAME} sync-auth-from-remote USER@HOST"
@@ -6061,6 +6731,7 @@ gc_sync_auth_from_remote() {
             "count" "${_n}"
     fi
     gc_preferred_remote_save "${_spec}" || true
+    gc_sync_hosts_remember "${GC_REMOTE_HOST}" || true
     return 0
 }
 
@@ -6090,10 +6761,10 @@ gc_sync_auth_to_remote() {
     : "${HOME:=/tmp}"
 
     _spec="${1-}"
-    if [ -z "${_spec}" ] && [ "${TTY}" -eq 1 ] && [ "${JSON}" -ne 1 ]; then
+    if [ -z "${_spec}" ] && [ "${TTY}" -eq 1 ] && [ "${JSON}" -ne 1 ] && [ "${QUIET:-0}" -ne 1 ]; then
         _pref=$(gc_preferred_remote_load)
-        prompt_ask "Remote (user@host, IPv4, domain, or user@domain)" "${_pref}"
-        _spec="${PROMPT_ASK_VALUE}"
+        gc_sync_host_pick "sync-auth-to-remote" "" "${_pref}" "spec"
+        _spec="${GC_SYNC_SPEC_PICK}"
     fi
     if [ -z "${_spec}" ]; then
         out_die "Cannot sync-auth-to-remote: missing remote. Next: ${APP_NAME} sync-auth-to-remote USER@HOST"
@@ -6162,6 +6833,7 @@ gc_sync_auth_to_remote() {
             "count" "${_n}"
     fi
     gc_preferred_remote_save "${_spec}" || true
+    gc_sync_hosts_remember "${GC_REMOTE_HOST}" || true
     return 0
 }
 
@@ -6285,8 +6957,8 @@ gc_sync_to_remote() {
             fi
             _i=1
             while [ "${_i}" -le "${_count}" ]; do
-                prompt_ask "Remote host ${_i} (IPv4 or domain)" ""
-                _pair_host="${PROMPT_ASK_VALUE}"
+                gc_sync_host_pick "sync-to-remote" "Remote host ${_i}" "" "host"
+                _pair_host="${GC_SYNC_HOST_PICK}"
                 if ! gc_sync_to_host_ok "${_pair_host}"; then
                     out_die "Cannot sync-to-remote: remote host '${_pair_host}' is not an IPv4 or domain. Next: ${APP_NAME} sync-to-remote N HOST USER"
                 fi
@@ -6406,6 +7078,8 @@ EOF
         done <<EOF
 ${_list}
 EOF
+        _mem_host="${_target#*@}"
+        gc_sync_hosts_remember "${_mem_host}" || true
         if [ -n "${_remotes}" ]; then
             _remotes="${_remotes} ${_target}"
         else
@@ -8729,7 +9403,7 @@ app_menu_text() {
                 ru) _mt_out="Скопировать auth.* удалённого узла в ~/.grok" ;;
                 nl) _mt_out="auth.* van een externe host naar ~/.grok kopiëren" ;;
                 el) _mt_out="Αντιγραφή του auth.* απομακρυσμένου υπολογιστή στο ~/.grok" ;;
-                *) _mt_out="Copy a remote host's auth.* into ~/.grok" ;;
+                *) _mt_out="Numbered host list, or type a host, then copy that host's auth.* into ~/.grok" ;;
             esac
             ;;
         long_to)
@@ -8746,7 +9420,7 @@ app_menu_text() {
                 ru) _mt_out="Скопировать ~/.grok/auth.* на удалённый узел" ;;
                 nl) _mt_out="~/.grok/auth.* naar een externe host kopiëren" ;;
                 el) _mt_out="Αντιγραφή του ~/.grok/auth.* σε απομακρυσμένο υπολογιστή" ;;
-                *) _mt_out="Copy ~/.grok/auth.* onto a remote host" ;;
+                *) _mt_out="Numbered host list, or type a host, then copy ~/.grok/auth.* onto that host" ;;
             esac
             ;;
         long_sync_list)
@@ -8763,7 +9437,7 @@ app_menu_text() {
                 ru) _mt_out="Спросить удалённые узлы и пользователей, затем скопировать ~/.grok/auth.* в каждый ~/.grok" ;;
                 nl) _mt_out="Vraag externe hosts en gebruikers, en kopieer ~/.grok/auth.* naar elke ~/.grok" ;;
                 el) _mt_out="Ρώτησε απομακρυσμένους υπολογιστές και χρήστες, και αντέγραψε το ~/.grok/auth.* σε κάθε ~/.grok" ;;
-                *) _mt_out="Ask for remote hosts and users, then copy ~/.grok/auth.* onto each ~/.grok" ;;
+                *) _mt_out="Numbered host list, or type a host, then copy ~/.grok/auth.* onto each ~/.grok" ;;
             esac
             ;;
         long_cron)
@@ -9477,7 +10151,7 @@ app_menu_text() {
                 ru) _mt_out="Скопировать auth.* удалённого узла в ~/.grok" ;;
                 nl) _mt_out="auth.* van een externe host naar ~/.grok kopiëren" ;;
                 el) _mt_out="Αντιγραφή του auth.* απομακρυσμένου υπολογιστή στο ~/.grok" ;;
-                *) _mt_out="Copy a remote host's auth.* into ~/.grok" ;;
+                *) _mt_out="Numbered host list, or type a host, then copy that host's auth.* into ~/.grok" ;;
             esac
             ;;
         help_to)
@@ -9494,7 +10168,7 @@ app_menu_text() {
                 ru) _mt_out="Скопировать ~/.grok/auth.* на удалённый вход" ;;
                 nl) _mt_out="~/.grok/auth.* naar een externe login kopiëren" ;;
                 el) _mt_out="Αντιγραφή του ~/.grok/auth.* σε απομακρυσμένη σύνδεση" ;;
-                *) _mt_out="Copy ~/.grok/auth.* onto a remote login" ;;
+                *) _mt_out="Numbered host list, or type a host, then copy ~/.grok/auth.* onto that host" ;;
             esac
             ;;
         help_sync_list)
@@ -9511,7 +10185,7 @@ app_menu_text() {
                 ru) _mt_out="Спросить число узлов и пользователей, затем отправить ~/.grok/auth.*" ;;
                 nl) _mt_out="Vraag het aantal hosts en gebruikers, en upload ~/.grok/auth.*" ;;
                 el) _mt_out="Ρώτησε πόσοι υπολογιστές και χρήστες, και ανέβασε το ~/.grok/auth.*" ;;
-                *) _mt_out="Ask how many remote hosts and users, then upload ~/.grok/auth.*" ;;
+                *) _mt_out="Numbered host list, or type a host, then upload ~/.grok/auth.*" ;;
             esac
             ;;
         help_cron)
@@ -10985,9 +11659,9 @@ gc_menu_row_explain() {
         language) printf '%s' "display language for this menu" ;;
         backup) printf '%s' "Push ~/.grok/auth.* to ${GROK_CLI_ROOT}" ;;
         sync-auth) printf '%s' "Copy ${GROK_CLI_ROOT}/auth.* into ~/.grok" ;;
-        sync-auth-from-remote) printf '%s' "Copy a remote host's auth.* into ~/.grok" ;;
-        sync-auth-to-remote) printf '%s' "Copy ~/.grok/auth.* onto a remote host" ;;
-        sync-to-remote) printf '%s' "Ask for remote hosts and users, then copy ~/.grok/auth.* onto each ~/.grok" ;;
+        sync-auth-from-remote) printf '%s' "Numbered host list, or type a host, then copy that host's auth.* into ~/.grok" ;;
+        sync-auth-to-remote) printf '%s' "Numbered host list, or type a host, then copy ~/.grok/auth.* onto that host" ;;
+        sync-to-remote) printf '%s' "Numbered host list, or type a host, then copy ~/.grok/auth.* onto each ~/.grok" ;;
         add-crontab) printf '%s' "Add backup and sync-auth jobs to this login's crontab" ;;
         sudoers) printf '%s' "Grant and drafts" ;;
         self-management) printf '%s' "Check, update, or remove grok-cli" ;;
@@ -11642,11 +12316,15 @@ app_help() {
     out_plain "  sync-auth-from-remote SPEC"
     out_plain "                       Copy a remote host's ${GROK_CLI_REMOTE_ROOT:-/var/grok-cli}/auth.* into ~/.grok"
     out_plain "                       (SPEC: user@IPv4, IPv4, domain-name, or user@domain-name;"
+    out_plain "                       TTY: numbered hosts from the OS hosts file, ~/.ssh/config,"
+    out_plain "                       and sync history, or type a host; 0 enters a host;"
     out_plain "                       scp BatchMode; no sudo; dest auth.json 0600;"
     out_plain "                       skipped when grok is already logged in)"
     out_plain "  sync-auth-to-remote SPEC"
     out_plain "                       Copy ~/.grok/auth.* onto a remote login's ~/.grok"
     out_plain "                       (SPEC: user@IPv4, IPv4, domain-name, or user@domain-name;"
+    out_plain "                       TTY: numbered hosts from the OS hosts file, ~/.ssh/config,"
+    out_plain "                       and sync history, or type a host; 0 enters a host;"
     out_plain "                       ssh + scp BatchMode; no sudo; remote auth.json 0600;"
     out_plain "                       still runs when grok is already logged in)"
     out_plain "  sync-to-remote N HOST USER ..."
@@ -11654,6 +12332,8 @@ app_help() {
     out_plain "                       remote user. Check that ~/.grok exists, then copy"
     out_plain "                       ~/.grok/auth.* onto each login's ~/.grok"
     out_plain "                       (N is 1-32; HOST is IPv4 or domain; USER is the login;"
+    out_plain "                       TTY host question is a numbered list from the OS hosts file,"
+    out_plain "                       ~/.ssh/config, and sync history; type a host or choose 0;"
     out_plain "                       ssh + scp BatchMode; no sudo; each remote auth.* is 0600;"
     out_plain "                       still runs when grok is already logged in;"
     out_plain "                       --json and --quiet do not prompt)"

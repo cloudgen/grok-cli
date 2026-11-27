@@ -1,6 +1,6 @@
 # grok-cli - Alternative online installer for xAI grok
 
-![Version](https://img.shields.io/badge/Version-1.8.50-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-1.8.52-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 [![CIAO](https://img.shields.io/badge/Philosophy-CIAO%20(Caution%20%E2%80%A2%20Intentional%20%E2%80%A2%20Anti--fragile%20%E2%80%A2%20Over--engineered)-purple.svg)](https://github.com/cloudgen/ciao)
 [![Stars](https://img.shields.io/github/stars/cloudgen/grok-cli?style=flat-square)](https://github.com/cloudgen/grok-cli)
@@ -84,7 +84,7 @@ If grok already **runs** on this host, a real terminal offers keep / reinstall /
 
 ```text
 $ grok-cli setup
-[INFO] **grok-cli**(*1.8.50*) — setup
+[INFO] **grok-cli**(*1.8.52*) — setup
 [INFO] grok is already installed at ~/.grok/bin/grok.
 1. keep: Leave the existing grok
 2. reinstall: Remove existing grok and install again
@@ -174,7 +174,7 @@ After install, on a terminal:
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.50*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.52*) — Alternative online installer for xAI grok
 [INFO] checking session (grok -p hello, timeout 14s)...
 [INFO] logged out
 [INFO] backup features are not available for logged-out environment.
@@ -214,7 +214,7 @@ On Termux / Git Bash / Windows cmd, **backup**, **sync-auth**, and **sudoers** a
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.50*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.52*) — Alternative online installer for xAI grok
 [INFO] logged out
 [INFO] backup, sync-auth and sudoers features are not available in termux.
 [INFO] backup features are not available for logged-out environment.
@@ -229,7 +229,7 @@ Live capture on a multi-user host that is **logged in**:
 
 ```text
 $ grok-cli menu
-[INFO] **grok-cli**(*1.8.50*) — Alternative online installer for xAI grok
+[INFO] **grok-cli**(*1.8.52*) — Alternative online installer for xAI grok
 [INFO] checking session (grok -p hello, timeout 14s)...
 [INFO] logged in
 [INFO] sync-auth and sync-auth-from-remote features are not available for logged-in environment.
@@ -279,7 +279,7 @@ $ grok-cli menu
 9. Exit
 ```
 
-Choose a number, or type the command name. `7` opens the language list (**80** English, **81** 简体中文, **82** 繁體中文, **83** Español, **84** العربية, **85** Français, **86** Português, **87** Русский, **88** Deutsch, **89** 日本語, **90** 한국어, **91** Nederlands, **92** Ελληνικά). **70–79** and **93–98** are reserved and are not printed. The choice is saved under `~/.local/grok-cli/language` and the next run opens in that language. `GROK_CLI_LANG` overrides one run and does not write the file. `language` is not a command you type on the shell. `9` exits from every list. `0` goes back only inside a submenu. The top list has no Back row. The line under the title is an independent `[INFO]` **logged in**, **timeout**, or **logged out**. On Termux/PRoot that line comes from local `auth.json` cookies (no `grok -p hello` wait). On other hosts it is a live `grok -p hello`; a hang that hits the bound prints **timeout**, not **logged out**. On a real terminal the descriptions after the colon are gray and italic. `setup` and `reinstall` are on the grok-auth list (**15** and **16**), not on the top list. Direct `grok-cli reinstall` still works. A later `sync-auth-from-remote` or `sync-auth-to-remote` remembers the last remote in persistence and offers it as the prompt default. `sync-to-remote` does not write that leaf.
+Choose a number, or type the command name. `7` opens the language list (**80** English, **81** 简体中文, **82** 繁體中文, **83** Español, **84** العربية, **85** Français, **86** Português, **87** Русский, **88** Deutsch, **89** 日本語, **90** 한국어, **91** Nederlands, **92** Ελληνικά). **70–79** and **93–98** are reserved and are not printed. The choice is saved under `~/.local/grok-cli/language` and the next run opens in that language. `GROK_CLI_LANG` overrides one run and does not write the file. `language` is not a command you type on the shell. `9` exits from every list. `0` goes back only inside a submenu. The top list has no Back row. The line under the title is an independent `[INFO]` **logged in**, **timeout**, or **logged out**. On Termux/PRoot that line comes from local `auth.json` cookies (no `grok -p hello` wait). On other hosts it is a live `grok -p hello`; a hang that hits the bound prints **timeout**, not **logged out**. On a real terminal the descriptions after the colon are gray and italic. `setup` and `reinstall` are on the grok-auth list (**15** and **16**), not on the top list. Direct `grok-cli reinstall` still works. A later `sync-auth-from-remote` or `sync-auth-to-remote` remembers the last remote in `~/.local/grok-cli/preferred-remote` and offers it at the end of `Choose a number, or type a host`. On a terminal those verbs, and `sync-to-remote`, show a numbered list from this computer’s hosts file, `~/.ssh/config`, and hosts already used. Pick a number, choose `0`, or type a host that is not listed. Each successful sync stores that host once in `~/.local/grok-cli/sync-hosts`. `sync-to-remote` does not write `preferred-remote`.
 
 ## Usage
 
@@ -369,6 +369,14 @@ grok-cli sync-to-remote 2 192.0.2.10 alice host.example.com bob
 # After sudoer-adm approves THIS login's backup grant:
 grok-cli add-crontab
 ```
+
+## Which computer a sync asks for
+
+On a terminal, `sync-auth-from-remote`, `sync-auth-to-remote`, and `sync-to-remote` show one numbered list. Pick a number, or type a host that is not on the list. `--json` and `--quiet` do not ask.
+
+![How the sync host list is built](images/grok-sync-hosts.png)
+
+The hosts file comes first. A line is an address, then names. Loopback, IPv6, and a `0.0.0.0` block list add no rows, so a large Termux hosts file still reaches the question. A real IPv4 line lists that address and each later name. That part of the list stops at 64 rows. Next is `~/.ssh/config` (`Host` and `HostName`; no `Include`; a name with `*` or `?` is not a row). Then hosts already used, in `~/.local/grok-cli/sync-hosts` (mode `0600`, each host once). A preferred remote adds its host only when that host is not already listed. `sync-to-remote` does not write `preferred-remote`. Linux, Termux, and macOS read `/etc/hosts`. Termux does not switch that path to `$PREFIX/etc/hosts`.
 
 ## Platform Compatibility
 
@@ -504,6 +512,10 @@ Keep changes surgical. Honor **CIAO-Lite Protection Zones** in `src/grok-cli`. P
 MIT License — see [`LICENSE.md`](./LICENSE.md).
 
 ## Last Update
+
+2026-11-27 — version **1.8.52**: a hosts line that points at loopback, including a large `0.0.0.0` block list, is not offered as a sync computer and does not stall the host question. Real IPv4 lines are still listed, up to 64 from the hosts file. You can still type a host that is not on the list. The README figure `images/grok-sync-hosts.png` shows that list.
+
+2026-11-24 — version **1.8.51**: on a terminal, `sync-auth-from-remote`, `sync-auth-to-remote`, and `sync-to-remote` show a numbered host list from this computer’s hosts file, `~/.ssh/config`, and hosts already used. You can still type a host that is not on the list. Each successful sync stores that host once in `~/.local/grok-cli/sync-hosts`. `sync-to-remote` still does not write `preferred-remote`.
 
 2026-11-18 — version **1.8.50**: the README figure shows how this computer names the grok download and where `setup` writes it under `~/.grok`.
 
